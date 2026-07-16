@@ -892,9 +892,9 @@ const dashboard = () => {
     return (
         <div data-testid="dashboard-root">
             <div className="flex flex-col">
-                <div className="filter-container flex w-full justify-between items-end px-2 lg:px-6 py-2">
-                    {/* <div className="flex gap-8 items-start flex-wrap"> */}
-                        {/* <div className="flex gap-2"> */}
+                <div className="filter-container flex w-full justify-between items-end px-2 lg:px-2 lg:px-6 py-2">
+                    {/* {/* <div className="flex gap-8 items-start flex-wrap"> */}
+                        {/* {/* <div className="flex gap-2"> */}
                             <div className="filter-group flex flex-col">
                                 <label>Date Range:</label>
                                 <DatePickerWithRange value={range} onChange={handleDateRangeChange} />
