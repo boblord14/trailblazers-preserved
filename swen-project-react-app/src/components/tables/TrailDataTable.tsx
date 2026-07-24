@@ -1,5 +1,6 @@
-import React from "react";
-import DataTable, { TableColumn } from "react-data-table-component";
+import React, { useEffect, useState } from "react";
+import DataTable, { TableColumn, ConditionalStyles } from "react-data-table-component";
+import { useMediaQuery } from "react-responsive";
 
 interface TrailRow {
   trail_id: number;
@@ -14,7 +15,12 @@ interface Props {
   loading: boolean;
 }
 
+
+
+
 const columns: TableColumn<TrailRow>[] = [
+  
+
   {
     name: "Trail Name",
     selector: (row) => row.trail_name,
@@ -31,7 +37,7 @@ const columns: TableColumn<TrailRow>[] = [
     name: "Battery Status",
     sortable: true,
     center: true,
-    hide: 1023,
+    // hide: 1023,
     cell: (row) => {
       if (row.batteryStatus === null)
         return <span className="text-gray-400">N/A</span>;
@@ -59,7 +65,7 @@ const columns: TableColumn<TrailRow>[] = [
     name: "Last Updated",
     sortable: true,
     center: true,
-    hide: 1023,
+    // hide: 1023,
     cell: (row) => {
     if (!row.lastUpdated) {
       return <span className="text-gray-400">N/A</span>;
@@ -72,43 +78,62 @@ const columns: TableColumn<TrailRow>[] = [
   },
 ];
 
-const customStyles = {
-  table: {
-    style: {
-      overflow: "hidden",
-    },
-  },
-  headRow: {
-    style: {
-      backgroundColor: "#C0D3D1",
-      minHeight: "52px",
-    },
-  },
-  headCells: {
-    style: {
-      fontWeight: 600,
-      fontSize: "15px",
-      letterSpacing: "0.05em",
-    },
-  },
-  rows: {
-    style: {
-      fontSize: "15px",
-      minHeight: "48px",
-    },
-    stripedStyle: {
-      backgroundColor: "#edeef0", 
-    },
-  },
-  pagination: {
-    style: {
-      borderBottomLeftRadius: "0.75rem",
-      borderBottomRightRadius: "0.75rem",
-    },
-  },
-};
+
+
+const conditionalStyles: ConditionalStyles<TrailRow>[] = [
+  {
+    when: row => useMediaQuery({maxWidth: 1023}),
+    style: {fontSize: "12px"},
+
+  }
+]
 
 const TrailDataTable: React.FC<Props> = ({ data, loading }) => {
+
+  // const [fontsize, setFontsize] = useState<string>("12px");
+  // useEffect(() => {
+  //   if (useMediaQuery({maxWidth: 1023})) {
+  //     setFontsize("12px");
+  //   }
+  // }, (data));
+  
+
+  const customStyles = {
+    table: {
+      style: {
+        overflow: "hidden",
+      },
+    },
+    headRow: {
+      style: {
+        backgroundColor: "#C0D3D1",
+        minHeight: "52px",
+      },
+    },
+    headCells: {
+      style: {
+        fontWeight: 600,
+        fontSize: useMediaQuery({maxWidth: 1023}) ? "12px" : "15px",
+        letterSpacing: "0.05em",
+      },
+    },
+    rows: {
+      style: {
+        fontSize: "15px",
+        minHeight: "48px",
+      },
+      stripedStyle: {
+        backgroundColor: "#edeef0", 
+      },
+    },
+    pagination: {
+      style: {
+        borderBottomLeftRadius: "0.75rem",
+        borderBottomRightRadius: "0.75rem",
+      },
+    },
+  };
+
   return (
     <div className="bg-gray-50 shadow-md" data-testid="trail-status-table">
       <DataTable
@@ -119,6 +144,7 @@ const TrailDataTable: React.FC<Props> = ({ data, loading }) => {
         striped
         responsive
         customStyles={customStyles}
+        conditionalRowStyles={conditionalStyles}
         noDataComponent={
           <div className="py-6 text-gray-500">
             No trails found.

@@ -893,41 +893,37 @@ const dashboard = () => {
         <div data-testid="dashboard-root">
             <div className="flex flex-col">
                 <div className="filter-container flex w-full justify-between items-end px-2 lg:px-6 py-2">
-                    {/* <div className="flex gap-8 items-start flex-wrap"> */}
-                        {/* <div className="flex gap-2"> */}
-                            <div className="filter-group flex flex-col">
-                                <label>Date Range:</label>
-                                <DatePickerWithRange value={range} onChange={handleDateRangeChange} />
-                            </div>
-                            <div className="filter-group flex flex-col">
-                                <label>Granularity:</label>
-                                <Select value={granularity} onValueChange={(value) => setGranularity(value as Granularity)}>
-                                    <SelectTrigger className="w-[150px]" data-testid="granularity-select">
-                                        <SelectValue placeholder="Select an option" data-testid="selected-granularity-option"/>
-                                    </SelectTrigger>
-
-                                    <SelectContent position="popper">
-                                        <SelectGroup>
-                                            {granularityOptions.map((option) => (
-                                                <SelectItem key={option} value={option} data-testid="granularity-option">
-                                                    {GranularityText[option]}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                            {/* </div> */}
-                        {/* </div> */}
-                    </div>
                     <div className="filter-group flex flex-col">
-                        <label>Areas:</label>
+                        <label>Date Range:</label>
+                        <DatePickerWithRange value={range} onChange={handleDateRangeChange} />
+                    </div>
+                    <div className="filter-group flex flex-col justify-items-start w-screen lg:w-auto">
+                        <label className="w-37.5 lg:w-auto">Granularity:</label>
+                        <Select value={granularity} onValueChange={(value) => setGranularity(value as Granularity)}>
+                            <SelectTrigger className="w-[150px]" data-testid="granularity-select">
+                                <SelectValue placeholder="Select an option" data-testid="selected-granularity-option"/>
+                            </SelectTrigger>
+
+                            <SelectContent position="popper">
+                                <SelectGroup>
+                                    {granularityOptions.map((option) => (
+                                        <SelectItem key={option} value={option} data-testid="granularity-option">
+                                            {GranularityText[option]}
+                                        </SelectItem>
+                                    ))}
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="filter-group flex flex-col w-screen lg:w-auto">
+                        <label className="w-37.5 lg:w-auto">Areas:</label>
                         <MultiSelect ref={areaSelectRef} options={areaOptions} onValueChange={handleAreaChange} value={selectedAreas} data-testid="area-selector" />
                     </div>
-                    <div className="filter-group flex flex-col">
-                        <label>Trails:</label>
+                    <div className="filter-group flex flex-col w-screen lg:w-auto">
+                        <label className="w-37.5 lg:w-auto">Trails:</label>
                         <MultiSelect ref={trailSelectRef} options={trailOptions} onValueChange={handleTrailChange} value={trails} data-testid="trail-selector"/>
                     </div>
-                    <div className="flex flex-col">
+                    <div className="flex flex-col w-screen lg:w-auto">
                         <label>Additional Options:</label>
                         <div className="flex flex-row gap-4 lg:gap-2 justify-between items-center">
                             {(currentRole === null ) && (
