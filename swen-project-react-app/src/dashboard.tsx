@@ -28,6 +28,7 @@ import { useSearchParams } from "react-router-dom";
 import { Role, useAuth } from "@/AuthContext.tsx";
 import { useDate } from "@/DateContext.tsx"
 import moment from "moment-timezone";
+import { useMediaQuery } from "react-responsive";
 
 interface Trail {
     id: number;
@@ -57,6 +58,19 @@ interface TrailListItem {
     weeklyCount: number;
     batteryStatus: number | null;
     lastUpdated: string | null;
+}
+
+type DeviceType = {
+    children: React.ReactNode;
+  }
+
+const Desktop = ({children}: DeviceType) => {
+  const isDesktop = useMediaQuery({ minWidth: 1024 })
+  return isDesktop ? children : null
+}
+const Mobile = ({children}: DeviceType) => {
+  const isMobile = useMediaQuery({maxWidth: 1023})
+  return isMobile ? children: null
 }
 
 const dashboard = () => {
@@ -1009,46 +1023,91 @@ const dashboard = () => {
             </div>
             <div className="w-full border-t bg-gray-50">
                 <div>
-                    <div className="flex p-2.5 justify-between lg:justify-start lg:gap-2 items-center">
+                    <div className="flex p-2.5 justify-between lg:gap-2 items-center"> {/*lg:justify-start*/}
                         <Button variant="primary" onClick={toggleView} className="items-center px-2" data-testid="toggle-view">Toggle View</Button>
-                        {(currentRole === Role.Root || currentRole === Role.Admin || currentRole === Role.Manager ) && (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="primary" className="px-2" data-testid="trail-options">Trail Options</Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent>
-                                    <DropdownMenuGroup>
-                                        <DropdownMenuItem onClick={handleAddTrail} data-testid="add-trail">Add Trail</DropdownMenuItem>
-                                        <DropdownMenuItem onClick={handleEditTrail} data-testid="edit-trail">Edit Trail Info</DropdownMenuItem>
-                                    </DropdownMenuGroup>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
-                        {(currentRole === Role.Root || currentRole === Role.Admin || currentRole === Role.Manager ) && (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="primary" className="px-2" data-testid="area-options">Area Options</Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent>
-                                    <DropdownMenuGroup>
-                                        <DropdownMenuItem onClick={handleAddArea} data-testid="add-area">Add Area</DropdownMenuItem>
-                                        <DropdownMenuItem onClick={handleEditArea} data-testid="edit-area">Edit Area</DropdownMenuItem>
-                                    </DropdownMenuGroup>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
+                        <Desktop>
+                            {viewMode === "graph" && !graphBroken ? (
+                                <div className="text-lg font-bold text-gray-800" data-testid="graph-title">
+                                    {graphTitle}
+                                </div>
+                            ) : viewMode === "graph"  ? (
+                                <div className="text-lg font-bold text-red-700 rounded-lg border border-red-800 bg-red-50 px-4 py-0.75 mx-2" data-testid="graph-title">
+                                    Failed to Load Trail Data. Check Your Connection and Try Again.
+                                </div>
+                            ) : (
+                                <div className="text-lg font-bold text-gray-800">Trail Status Overview</div>
+                            )}
+                            <div className="lg:flex lg:gap-2.5">
+                                {(currentRole === Role.Root || currentRole === Role.Admin || currentRole === Role.Manager ) && (
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="primary" className="px-2" data-testid="trail-options">Trail Options</Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent>
+                                            <DropdownMenuGroup>
+                                                <DropdownMenuItem onClick={handleAddTrail} data-testid="add-trail">Add Trail</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={handleEditTrail} data-testid="edit-trail">Edit Trail Info</DropdownMenuItem>
+                                            </DropdownMenuGroup>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                )}
+                                {(currentRole === Role.Root || currentRole === Role.Admin || currentRole === Role.Manager ) && (
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="primary" className="px-2" data-testid="area-options">Area Options</Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent>
+                                            <DropdownMenuGroup>
+                                                <DropdownMenuItem onClick={handleAddArea} data-testid="add-area">Add Area</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={handleEditArea} data-testid="edit-area">Edit Area</DropdownMenuItem>
+                                            </DropdownMenuGroup>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                )}
+                            </div>
+                        </Desktop>
+                        <Mobile>
+                            {(currentRole === Role.Root || currentRole === Role.Admin || currentRole === Role.Manager ) && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="primary" className="px-2" data-testid="trail-options">Trail Options</Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent>
+                                        <DropdownMenuGroup>
+                                            <DropdownMenuItem onClick={handleAddTrail} data-testid="add-trail">Add Trail</DropdownMenuItem>
+                                            <DropdownMenuItem onClick={handleEditTrail} data-testid="edit-trail">Edit Trail Info</DropdownMenuItem>
+                                        </DropdownMenuGroup>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                            {(currentRole === Role.Root || currentRole === Role.Admin || currentRole === Role.Manager ) && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="primary" className="px-2" data-testid="area-options">Area Options</Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent>
+                                        <DropdownMenuGroup>
+                                            <DropdownMenuItem onClick={handleAddArea} data-testid="add-area">Add Area</DropdownMenuItem>
+                                            <DropdownMenuItem onClick={handleEditArea} data-testid="edit-area">Edit Area</DropdownMenuItem>
+                                        </DropdownMenuGroup>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                        </Mobile>
                     </div>
-                {viewMode === "graph" && !graphBroken ? (
-                    <div className="text-lg font-bold text-gray-800" data-testid="graph-title">
-                        {graphTitle}
-                    </div>
-                ) : viewMode === "graph"  ? (
-                    <div className="text-lg font-bold text-red-700 rounded-lg border border-red-800 bg-red-50 px-4 py-0.75 mx-2" data-testid="graph-title">
-                        Failed to Load Trail Data. Check Your Connection and Try Again.
-                    </div>
-                ) : (
-                    <div className="text-lg font-bold text-gray-800">Trail Status Overview</div>
-                )}
+                <Mobile>
+                    {viewMode === "graph" && !graphBroken ? (
+                        <div className="text-lg font-bold text-gray-800" data-testid="graph-title">
+                            {graphTitle}
+                        </div>
+                    ) : viewMode === "graph"  ? (
+                        <div className="text-lg font-bold text-red-700 rounded-lg border border-red-800 bg-red-50 px-4 py-0.75 mx-2" data-testid="graph-title">
+                            Failed to Load Trail Data. Check Your Connection and Try Again.
+                        </div>
+                    ) : (
+                        <div className="text-lg font-bold text-gray-800">Trail Status Overview</div>
+                    )}
+                </Mobile>
                 </div>
                 <div className="w-full bg-gray-50">
                     <div className="w-full border-t border-gray-200">
