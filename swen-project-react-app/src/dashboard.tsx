@@ -1170,7 +1170,7 @@ const dashboard = () => {
                 onClose={() => setIsAssociateDeviceModalOpen(false)}
                 onUpdate={handleTrailUpdated}
             />
-        <div className="p-12"></div>
+        <div className="p-12 lg:p-0"></div>
         </div>
     );
 };
