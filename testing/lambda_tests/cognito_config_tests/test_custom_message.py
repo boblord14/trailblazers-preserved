@@ -13,7 +13,6 @@ def load_module():
 
 def test_custom_sign_up_message(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]
@@ -62,7 +61,6 @@ def test_custom_sign_up_message(aws_environment):
 
 def test_custom_resend_code_message(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]
@@ -111,7 +109,6 @@ def test_custom_resend_code_message(aws_environment):
 
 def test_custom_forgot_password_message(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]

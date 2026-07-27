@@ -11,3 +11,4 @@ cryptography
 requests
 moto
 joserfc
+freezegun
