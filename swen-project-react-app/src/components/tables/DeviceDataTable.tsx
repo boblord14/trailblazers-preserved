@@ -102,10 +102,10 @@ const columns: TableColumn<DeviceRow>[] = [
 const columnsMobile: TableColumn<DeviceRow>[] = [
   {
     name: "Device Name",
-    selector: (row) => row.name,
+    selector: (row) => row.name.length > 13 ? `${row.name.slice(0, 13)}...` : row.name,
     sortable: true,
     center: true,
-    grow: 0,
+    grow: 1,
     minWidth: "120px",
   },
   {
