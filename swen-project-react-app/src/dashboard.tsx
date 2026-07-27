@@ -906,19 +906,6 @@ const dashboard = () => {
     return (
         <div data-testid="dashboard-root">
             <div className="flex flex-col">
-                <div className="filter-container flex w-full justify-between items-end px-2 lg:px-2 lg:px-6 py-2">
-                    {/* {/* <div className="flex gap-8 items-start flex-wrap"> */}
-                        {/* {/* <div className="flex gap-2"> */}
-                            <div className="filter-group flex flex-col">
-                                <label>Date Range:</label>
-                                <DatePickerWithRange value={range} onChange={handleDateRangeChange} />
-                            </div>
-                            <div className="filter-group flex flex-col">
-                                <label>Granularity:</label>
-                                <Select value={granularity} onValueChange={(value) => setGranularity(value as Granularity)}>
-                                    <SelectTrigger className="w-[150px]" data-testid="granularity-select">
-                                        <SelectValue placeholder="Select an option" data-testid="selected-granularity-option"/>
-                                    </SelectTrigger>
                 <div className="filter-container flex w-full justify-between items-end px-2 lg:px-6 py-2">
                     <div className="filter-group flex flex-col">
                         <label>Date Range:</label>
@@ -930,7 +917,6 @@ const dashboard = () => {
                             <SelectTrigger className="w-[150px]" data-testid="granularity-select">
                                 <SelectValue placeholder="Select an option" data-testid="selected-granularity-option"/>
                             </SelectTrigger>
-
                             <SelectContent position="popper">
                                 <SelectGroup>
                                     {granularityOptions.map((option) => (
