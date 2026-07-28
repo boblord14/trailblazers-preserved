@@ -323,7 +323,11 @@ const columnsMobile: TableColumn<DeviceLogRow>[] = [
   },
   {
     name: "Count",
-    selector: (row) => row.count,
+    cell: (row) => {
+      if (row.count === null || row.count === undefined)
+        return <span className="text-gray-400">N/A</span>;
+      return <span>{row.count}</span>;
+    },
     center: true,
     grow: 1,
     compact: true,

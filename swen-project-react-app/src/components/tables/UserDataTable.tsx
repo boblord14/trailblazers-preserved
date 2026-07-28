@@ -17,6 +17,7 @@ export interface UserRow {
 
 interface Props {
     data: UserRow[];
+    loading: boolean;
     onRefresh: () => Promise<void>;
     onRowClick?: (user: UserRow) => void;
 }
@@ -113,7 +114,7 @@ const roleDisplayMap: Record<string | number, string> = {
     [Role.Root]: "Root Admin",
 };
 
-const UserDataTable: React.FC<Props> = ({ data, onRefresh, onRowClick }) => {
+const UserDataTable: React.FC<Props> = ({ data, loading, onRefresh, onRowClick }) => {
 
     const { currentRole, username } = useAuth();
     const [loadingUsage, setLoadingUsage] = useState(false);
@@ -320,6 +321,7 @@ const UserDataTable: React.FC<Props> = ({ data, onRefresh, onRowClick }) => {
                     columns={columns}
                     data={data}
                     pagination={true}
+                    progressPending={loading}
                     striped
                     responsive
                     customStyles={customStyles}
@@ -335,6 +337,7 @@ const UserDataTable: React.FC<Props> = ({ data, onRefresh, onRowClick }) => {
                 columns={columnsMobile}
                 data={data}
                 pagination={true}
+                progressPending={loading}
                 striped
                 responsive
                 customStyles={customStylesMobile}
