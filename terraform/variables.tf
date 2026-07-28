@@ -92,3 +92,7 @@ variable "fire_up_CA" {
 locals {
   enable_CA_resources = contains(["trailblazers", "prod"], var.deploy_env) || var.fire_up_CA
 }
+
+locals {
+  allow_test_expiration = !local.prod_run
+}

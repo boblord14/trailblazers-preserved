@@ -130,6 +130,7 @@ resource "aws_lambda_function" "device_registration_api_lambdas" {
       DEVICE_LOG_TABLE = aws_dynamodb_table.device_log_table.name
       DEPLOY_ENV = var.deploy_env
       CERTIFICATE_AUTHORITY_URL = local.enable_CA_resources ? "https://${aws_instance.ca_instance[0].private_ip}:9000" : ""
+      ALLOW_TEST_EXPIRATION = local.allow_test_expiration
     }
   }
 

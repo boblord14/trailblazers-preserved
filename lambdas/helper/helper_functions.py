@@ -55,6 +55,8 @@ COGNITO_USER_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID")
 user_groups = {"user": 0, "trail_manager": 1, "admin": 2, "root_admin": 3}
 CA_CERT_PATH = "/tmp/root_ca.crt"
 
+ALLOW_TEST_EXPIRATION = os.environ.get("ALLOW_TEST_EXPIRATION", "false").lower() == "true"
+
 
 def device_secret_id(device_name):
     """
