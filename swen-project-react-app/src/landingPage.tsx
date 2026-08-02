@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, Marker, ZoomControl, useMap, useMapEvents } fr
 import L from "leaflet";
 import "leaflet.heat";
 import "leaflet/dist/leaflet.css";
+import { useMediaQuery } from "react-responsive";
 import { useState, useEffect, useMemo } from "react";
 import { LoaderCircle } from "lucide-react";
 import { TrailData } from "./api";
@@ -268,8 +269,8 @@ const LandingPage = () => {
 
         <div className="flex flex-col h-[calc(103vh-96px)]">
 
-            <div className={`absolute top-20 left-4 z-[500]
-                            transition-transform duration-300
+            <div className={`absolute top-30 lg:top-20 left-4 z-[500] h-110 lg:h-auto
+                            transition-transform duration-300 overflow-y-auto
                             ${showPanel ? "translate-x-0" : "-translate-x-[18rem]"}`
                             }
                         >
@@ -430,6 +431,7 @@ const LandingPage = () => {
                     </>
                     
                 )}
+                <div className="p-10"></div>
             </div>
         </div>
 
