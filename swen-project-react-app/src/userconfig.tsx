@@ -59,7 +59,6 @@ const Privileges = () => {
 
     const loadUsers = async () => {
         try {
-            setLoading(true);
             const response = await getUsers();
             
             if (response.success) {

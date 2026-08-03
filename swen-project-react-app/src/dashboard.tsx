@@ -932,18 +932,15 @@ const dashboard = () => {
                         <label className="w-37.5 lg:w-auto">Areas:</label>
                         <MultiSelect ref={areaSelectRef} options={areaOptions} onValueChange={handleAreaChange} value={selectedAreas} data-testid="area-selector" />
                     </div>
-                    <div className="filter-group flex flex-col w-screen lg:w-auto">
+                    <div className="filter-group flex flex-col  lg:w-auto">
                         <label className="w-37.5 lg:w-auto">Trails:</label>
                         <MultiSelect ref={trailSelectRef} options={trailOptions} onValueChange={handleTrailChange} value={trails} data-testid="trail-selector"/>
                     </div>
-                    <div className="flex flex-col w-screen lg:w-auto">
+                    <div className="flex flex-col w-screen lg:ml-auto lg:w-auto">
                         <label>Additional Options:</label>
                         <div className="flex flex-row gap-4 lg:gap-2 justify-between items-center">
                             {(currentRole === null ) && (
                                 <div>Please log in or register to view additional options.</div>
-                            )}
-                            {(currentRole === Role.Root || currentRole === Role.Admin || currentRole === Role.Manager ) && (
-                                <Button variant="secondary" className="px-2" onClick={handleAssociateDevice} data-testid="associate-device">Associate Device</Button>
                             )}
                             {currentRole !== null && (
                                 <Popover open={isDownloadingStatus !== "idle"}>
