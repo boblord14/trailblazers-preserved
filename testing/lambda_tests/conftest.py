@@ -305,6 +305,13 @@ def create_cognito():
 
     return user_pool_id, client_id
 
+def create_s3():
+    s3 = boto3.client("s3", region_name=AWS_REGION)
+
+    s3.create_bucket(
+        Bucket=BUCKETS["TRAIL_CSV_BUCKET"]
+    )
+
 #
 # --------------------------------------------------------------------------
 # Fixtures
@@ -315,6 +322,7 @@ def aws_environment():
     set_environment()
     with mock_aws():
         create_tables()
+        create_s3()
         # Populate DynamoDB
         module = load_test_data_module()
         module.load_test_data(ENV)
