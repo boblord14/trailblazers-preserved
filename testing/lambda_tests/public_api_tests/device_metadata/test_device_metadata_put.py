@@ -1,7 +1,6 @@
 import importlib
 import json
 
-
 def load_module():
     module = importlib.import_module(
         "lambdas.public_api.device_metadata.device_metadata_put"
