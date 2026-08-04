@@ -207,4 +207,88 @@ def test_certificate_mismatch():
 
     assert response["statusCode"] == 400
 
-    #block, archive, not registered, other stuff??
+def test_blocked_device(monkeypatch):
+    module = load_module()
+
+    monkeypatch.setattr(module, "is_device_blocked", lambda **kwargs: True)
+
+    event = {
+        "body": {
+            "name": "Device1",
+            "firmware_version": "1.2.3"
+        },
+        "requestContext": {
+            "identity": {
+                "clientCert": {
+                    "subjectDN": "CN=Device1"
+                }
+            }
+        }
+    }
+
+    response = module.upload_device_data(event, None)
+
+    assert response["statusCode"] == 403
+
+    body = json.loads(response["body"])
+    assert body["error"] == "Device is blocked. Data upload rejected."
+
+def test_archived_device(monkeypatch):
+    module = load_module()
+
+    monkeypatch.setattr(module, "is_device_blocked", lambda **kwargs: False)
+    monkeypatch.setattr(module, "is_device_archived", lambda **kwargs: True)
+
+    event = {
+        "body": {
+            "name": "Device1",
+            "firmware_version": "1.2.3"
+        },
+        "requestContext": {
+            "identity": {
+                "clientCert": {
+                    "subjectDN": "CN=Device1"
+                }
+            }
+        }
+    }
+
+    response = module.upload_device_data(event, None)
+
+    assert response["statusCode"] == 403
+
+    body = json.loads(response["body"])
+    assert body["error"] == "Device is archived. Data upload rejected."
+
+def test_device_not_registered(monkeypatch):
+    module = load_module()
+
+    monkeypatch.setattr(module, "is_device_blocked", lambda **kwargs: False)
+    monkeypatch.setattr(module, "is_device_archived", lambda **kwargs: False)
+
+    monkeypatch.setattr(
+        module.device_table,
+        "query",
+        lambda **kwargs: {"Items": []}
+    )
+
+    event = {
+        "body": {
+            "name": "Device1",
+            "firmware_version": "1.2.3"
+        },
+        "requestContext": {
+            "identity": {
+                "clientCert": {
+                    "subjectDN": "CN=Device1"
+                }
+            }
+        }
+    }
+
+    response = module.upload_device_data(event, None)
+
+    assert response["statusCode"] == 400
+
+    body = json.loads(response["body"])
+    assert "Cannot find device with name [Device1]" in body["error"]
