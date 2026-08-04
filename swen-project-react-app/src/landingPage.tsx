@@ -36,6 +36,8 @@ const LandingPage = () => {
 
     const [showTimeFrame, setShowTimeFrame] = useState(false);
 
+    const menuHeight = useState<number>(110);//(window.innerHeight - 300)/4; //window height
+
     const createTrailIcon = (color: string, selected = false) =>
         L.divIcon({
             className: "",
@@ -264,13 +266,13 @@ const LandingPage = () => {
 
         return null;
     }
-
+//Math.ceil((window.innerHeight - 230) / 4)  top-30 lg:top-20 left-4 z-[500] max-h-full lg:max-h-130 lg:h-auto pb-50 lg:pb-0
     return (
 
-        <div className="flex flex-col h-[calc(103vh-96px)]">
+        <div className="flex flex-col h-[calc(103vh-96px)] pb-24 lg:pb-0">
 
-            <div className={`absolute top-30 lg:top-20 left-4 z-[500] h-110 lg:h-auto
-                            transition-transform duration-300 overflow-y-auto
+            <div className={`fixed top-30 lg:top-20 left-4 z-[500] max-h-full lg:max-h-130 lg:h-auto pb-50 lg:pb-0
+                            transition-transform duration-300 overflow-y-auto lg:overflow-y-visible
                             ${showPanel ? "translate-x-0" : "-translate-x-[18rem]"}`
                             }
                         >
@@ -431,7 +433,6 @@ const LandingPage = () => {
                     </>
                     
                 )}
-                <div className="p-10"></div>
             </div>
         </div>
 
