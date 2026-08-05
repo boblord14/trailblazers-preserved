@@ -4,7 +4,6 @@ import { MapContainer, TileLayer, Marker, ZoomControl, useMap, useMapEvents } fr
 import L from "leaflet";
 import "leaflet.heat";
 import "leaflet/dist/leaflet.css";
-import { useMediaQuery } from "react-responsive";
 import { useState, useEffect, useMemo } from "react";
 import { LoaderCircle } from "lucide-react";
 import { TrailData } from "./api";
@@ -35,8 +34,6 @@ const LandingPage = () => {
     const [showPanel, setShowPanel] = useState(true);
 
     const [showTimeFrame, setShowTimeFrame] = useState(false);
-
-    const menuHeight = useState<number>(110);//(window.innerHeight - 300)/4; //window height
 
     const createTrailIcon = (color: string, selected = false) =>
         L.divIcon({
@@ -266,7 +263,6 @@ const LandingPage = () => {
 
         return null;
     }
-//Math.ceil((window.innerHeight - 230) / 4)  top-30 lg:top-20 left-4 z-[500] max-h-full lg:max-h-130 lg:h-auto pb-50 lg:pb-0
     return (
 
         <div className="flex flex-col h-[calc(103vh-96px)] pb-24 lg:pb-0">
