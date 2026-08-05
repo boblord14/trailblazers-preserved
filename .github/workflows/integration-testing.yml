@@ -193,6 +193,7 @@ jobs:
           echo "WEBSITE_URL=$WEBSITE_URL" >> "$GITHUB_ENV"
 
       - name: Add React Files To React Bucket
+        id: react-upload
         run: |
           BUCKET_NAME=$(curl -s \
             -H "Authorization: Bearer ${{ secrets.TF_API_ORG_TOKEN }}" \
@@ -215,19 +216,25 @@ jobs:
         run: |
           python sample_data/load_test_data.py --env ${{ env.TF_VAR_deploy_env }}
           python tests/setup_env.py --env ${{ env.TF_VAR_deploy_env }} --password testPassword123!
+
       - name: Run UI Tests
-        run: pytest -s tests/ui_tests -m UI --doctest-modules --junitxml=junit/test-results-ui.xml --cov=com --cov-report=xml --cov-report=html
+        run: pytest -s testing/ui_tests -m UI --doctest-modules --junitxml=junit/test-results-ui.xml --cov=com --cov-report=xml --cov-report=html
+        if: ${{ always() && steps.react-upload.outcome == 'success' }}
 
       - name: Run API Tests
-        run: pytest -s tests/api_tests -m API --doctest-modules --junitxml=junit/test-results-api.xml --cov=com --cov-report=xml --cov-report=html
-        if: ${{ always() && steps.apply.outcome == 'success' }}
+        run: pytest -s testing/api_tests -m API --doctest-modules --junitxml=junit/test-results-api.xml --cov=com --cov-report=xml --cov-report=html
+        if: ${{ always() && steps.react-upload.outcome == 'success' }}
+
+      - name: Run Lambda Tests
+        run: pytest -s testing/lambda_tests --doctest-modules --junitxml=junit/test-results-lambda.xml --cov=com --cov-report=xml --cov-report=html
+        if: ${{ always() && steps.react-upload.outcome == 'success' }}
 
       - name: Upload Test Results
         uses: actions/upload-artifact@v7
         with:
             name: pytest-results
             path: junit/test-results-*.xml
-        if: ${{ always() && steps.apply.outcome == 'success' }}
+        if: ${{ always() && steps.react-upload.outcome == 'success' }}
 
       - name: Upload Error Screenshots
         uses: actions/upload-artifact@v7
@@ -235,15 +242,15 @@ jobs:
             name: error-screenshots
             path: tests/ui_tests/errors/*.png
             if-no-files-found: ignore
-        if: ${{ always() }}
+        if: ${{ always() && steps.react-upload.outcome == 'success' }}
 
       - name: Install dependencies for GitHub Script
         run: npm install xml2js
-        if: ${{ always() }}
+        if: ${{ always() && steps.react-upload.outcome == 'success' }}
 
-      - name: Update PR
+      - name: Update PR Success
         uses: actions/github-script@v6
-        id: plan-comment
+        id: plan-comment-success
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -268,7 +275,7 @@ jobs:
             const fs = require('fs');
             const xml2js = require('xml2js');
 
-            const files = ['junit/test-results-ui.xml', 'junit/test-results-api.xml'];
+            const files = ['junit/test-results-ui.xml', 'junit/test-results-api.xml', 'junit/test-results-lambda.xml'];
 
             let total = 0;
             let failed = 0;
@@ -291,13 +298,6 @@ jobs:
               errored += parseInt(testsuite.$.errors || 0);
               skipped += parseInt(testsuite.$.skipped || 0);
               time += parseFloat(testsuite.$.time || 0);
-
-              // const total = parseInt(testsuite.$.tests || 0);
-              // const failed = parseInt(testsuite.$.failures || 0);
-              // const errored = parseInt(testsuite.$.errors || 0);
-              // const skipped = parseInt(testsuite.$.skipped || 0);
-              // const passed = total - failed - errored - skipped;
-              // const time = parseFloat(testsuite.$.time || 0);
             }
             const passed = total - failed - errored - skipped;
 
@@ -314,7 +314,44 @@ jobs:
               repo: context.repo.repo,
               body: output
             });
-        if: ${{ always() }}
+        if: ${{ always() && steps.react-upload.outcome == 'success' }}
+
+      - name: Update PR Failure
+        uses: actions/github-script@v6
+        id: plan-comment-failure
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            // Retrieve existing bot comments for the PR
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const botComment = comments.find(comment => {
+              return comment.user.type === 'Bot' && comment.body.includes('Integration Testing Output')
+            });
+            // Delete previous comment so PR timeline makes sense
+            if (botComment) {
+              github.rest.issues.deleteComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: botComment.id,
+              });
+            }
+
+            const output = `#### Integration Testing Output
+            \`\`\`
+            Failed to run tests, please review action to diagnose the issue.
+            \`\`\`
+            `;
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: output
+            });
+        if: ${{ always() && steps.react-upload.outcome != 'success' }}
 
       - name: Export Variables
         run: echo 'TF_VAR_fire_up_CA=false' >> "$GITHUB_ENV"
