@@ -123,7 +123,7 @@ const LoginPage = () => {
       if (error instanceof UsernameExistsException) {
         setLoginError(LoginError.USERNAME_EXISTS);
       } else if (error instanceof UserLambdaValidationException) {
-        setLoginError(LoginError.EMAIL_EXISTS)
+        setLoginError(LoginError.EMAIL_EXISTS);
       } else {
         setLoginError(LoginError.UNKNOWN_ERROR);
         alert(`Sign up failed: ${error}`);
@@ -144,7 +144,7 @@ const LoginPage = () => {
       if (error instanceof CodeMismatchException) {
         setLoginError(LoginError.CODE_MISMATCH);
       } else if (error instanceof ExpiredCodeException) {
-        setLoginError(LoginError.EXPIRED_CODE)
+        setLoginError(LoginError.EXPIRED_CODE);
       } else {
         setLoginError(LoginError.UNKNOWN_ERROR);
         alert(`Confirm account failed: ${error}`);
@@ -159,7 +159,7 @@ const LoginPage = () => {
       const session = await forgotPassword(username);
       setLoading(false);
       console.log("Forgot password code send successful", session);
-      setDestinationEmail(session.CodeDeliveryDetails?.Destination ?? "your email")
+      setDestinationEmail(session.CodeDeliveryDetails?.Destination ?? "your email");
       setPassword("");
       setLoginMode(LoginMode.RESET_PASSWORD);
     } catch (error) {
@@ -198,7 +198,7 @@ const LoginPage = () => {
       if (error instanceof CodeMismatchException) {
         setLoginError(LoginError.CODE_MISMATCH);
       } else if (error instanceof ExpiredCodeException) {
-        setLoginError(LoginError.EXPIRED_CODE)
+        setLoginError(LoginError.EXPIRED_CODE);
       } else {
         setLoginError(LoginError.UNKNOWN_ERROR);
         alert(`Reset password failed: ${error}`);
@@ -237,7 +237,8 @@ const LoginPage = () => {
         alert(`Resend verification code failed: ${error}`);
       }
     }
-  }
+  };
+
   const resendPasswordCode = async () => {
     try {
       const session = await forgotPassword(username);
@@ -257,7 +258,8 @@ const LoginPage = () => {
         alert(`Resend password code failed: ${error}`);
       }
     }
-  }
+  };
+
   useEffect(() => {
     if (resentCode)
       if (loginMode === LoginMode.CONFIRM_ACCOUNT)
@@ -273,17 +275,16 @@ const LoginPage = () => {
           className="fixed left-0 top-0 h-5/16 lg:h-screen w-screen lg:w-11/16 bg-cover bg-center"
           style={{backgroundImage: "url('/News-OswegatchieRiver-BearPond.jpg')"}}
       >
-        <div className="absolute inset-0 bg-black/20" />
         <img
           src="/AWA-logo.png"
           alt="Logo"
           className="absolute top-8 left-1/2 max-lg:max-h-10/16 max-lg:max-w-10/16 lg:w-56 md:w-64 -translate-x-1/2"/>
       </div>
 
-      {loading && (<LoaderCircle size={200} strokeWidth={2} className="absolute text-5xl text-navbar m-auto left-1/2 lg:left-27/32 animate-spin  -translate-x-1/2 top-1/2 -translate-y-50 z-500" />)}
+      {loading && (<LoaderCircle size={200} strokeWidth={2} className="absolute text-5xl text-navbar m-auto left-1/2 lg:left-27/32 animate-spin  -translate-x-1/2 top-1/2 -translate-y-50 z-50" />)}
       {loading && (<div className="fixed right-0 top-0 h-screen w-screen lg:w-5/16  bg-black/40 z-499"></div>)}
 
-      <div className="fixed lg:right-0 top-5/16 lg:top-0 h-11/16 lg:h-screen w-screen lg:w-5/16 flex items-center justify-center">
+      <div className="fixed lg:right-0 top-5/16 lg:top-0 h-11/16 lg:h-screen w-screen lg:w-5/16 lg:flex items-center justify-center overflow-y-scroll lg:overflow-y-auto">
         <div className="flex w-full max-w-4xl items-start" id="loginForm">
 
           {loginMode == LoginMode.SIGN_IN && (

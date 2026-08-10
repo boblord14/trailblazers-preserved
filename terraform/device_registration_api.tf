@@ -4,6 +4,8 @@ locals {
       POST = {
         file = "register_device/register_device_post.py"
         handler = "register_device_post.register_device"
+        needs_ca_access = true
+        timeout = 30
       }
     }
   }
@@ -126,6 +128,17 @@ resource "aws_lambda_function" "device_registration_api_lambdas" {
       TRAIL_CSV_BUCKET = aws_s3_bucket.csv_bucket.bucket
       COGNITO_USER_POOL_ID = aws_cognito_user_pool.user_pool.id
       DEVICE_LOG_TABLE = aws_dynamodb_table.device_log_table.name
+      DEPLOY_ENV = var.deploy_env
+      CERTIFICATE_AUTHORITY_URL = local.enable_CA_resources ? "https://${aws_instance.ca_instance[0].private_ip}:9000" : ""
+      ALLOW_TEST_EXPIRATION = local.allow_test_expiration
+    }
+  }
+
+  dynamic "vpc_config" {
+    for_each = (lookup(each.value, "needs_ca_access", false) && local.enable_CA_resources) ? [1] : []
+    content {
+      subnet_ids         = [aws_subnet.private_subnet.id]
+      security_group_ids = [aws_security_group.lambda_sg[0].id]
     }
   }
 }
@@ -253,13 +266,13 @@ resource "aws_api_gateway_deployment" "device_registration_api_deployment" {
     )))
   }
 
-  lifecycle {
-    create_before_destroy = true
-  }
-
   depends_on = [
     aws_api_gateway_integration.device_registration_api_integrations,
     aws_api_gateway_integration.device_registration_api_options_integrations,
     aws_api_gateway_integration_response.device_registration_api_options_integration_responses
   ]
+}
+
+output "registration_api_domain_name" {
+  value = local.use_domain ? aws_api_gateway_domain_name.device_registration_api_domain[0].regional_domain_name : null
 }
