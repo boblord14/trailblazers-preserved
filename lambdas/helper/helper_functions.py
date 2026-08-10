@@ -7,6 +7,7 @@ import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
+from collections import defaultdict
 
 import boto3
 from boto3.dynamodb.conditions import Attr, Key
@@ -23,10 +24,14 @@ from cryptography.x509 import load_pem_x509_csr
 dynamodb = boto3.resource('dynamodb')
 secrets_client = boto3.client("secretsmanager")
 
-device_trail_log_hour_table = dynamodb.Table(os.environ.get("DEVICE_TRAIL_LOG_HOUR_TABLE", "local_trailcount_device_trail_log_hour_table"))
-device_trail_log_day_table = dynamodb.Table(os.environ.get("DEVICE_TRAIL_LOG_DAY_TABLE", "local_trailcount_device_trail_log_day_table"))
-device_trail_log_week_table = dynamodb.Table(os.environ.get("DEVICE_TRAIL_LOG_WEEK_TABLE", "local_trailcount_device_trail_log_week_table"))
-device_trail_log_month_table = dynamodb.Table(os.environ.get("DEVICE_TRAIL_LOG_MONTH_TABLE", "local_trailcount_device_trail_log_month_table"))
+device_trail_log_hour_table = dynamodb.Table(
+    os.environ.get("DEVICE_TRAIL_LOG_HOUR_TABLE", "local_trailcount_device_trail_log_hour_table"))
+device_trail_log_day_table = dynamodb.Table(
+    os.environ.get("DEVICE_TRAIL_LOG_DAY_TABLE", "local_trailcount_device_trail_log_day_table"))
+device_trail_log_week_table = dynamodb.Table(
+    os.environ.get("DEVICE_TRAIL_LOG_WEEK_TABLE", "local_trailcount_device_trail_log_week_table"))
+device_trail_log_month_table = dynamodb.Table(
+    os.environ.get("DEVICE_TRAIL_LOG_MONTH_TABLE", "local_trailcount_device_trail_log_month_table"))
 trail_table = dynamodb.Table(os.environ.get("TRAIL_TABLE", "local_trailcount_trail_table"))
 device_table = dynamodb.Table(os.environ.get("DEVICE_TABLE", "local_trailcount_device_table"))
 device_trail_table = dynamodb.Table(os.environ.get("DEVICE_TRAIL_TABLE", "local_trailcount_device_trail_table"))
@@ -35,9 +40,9 @@ device_log_table = dynamodb.Table(os.environ.get("DEVICE_LOG_TABLE", "local_trai
 registration_table = dynamodb.Table(os.environ.get("REGISTRATION_TABLE", "local_trailcount_registration_table"))
 
 table_time_map = {
-    "hour":  device_trail_log_hour_table,
-    "day":   device_trail_log_day_table,
-    "week":  device_trail_log_week_table,
+    "hour": device_trail_log_hour_table,
+    "day": device_trail_log_day_table,
+    "week": device_trail_log_week_table,
     "month": device_trail_log_month_table,
     "year": device_trail_log_month_table
 }
@@ -45,11 +50,34 @@ table_time_map = {
 CA_URL = os.environ.get("CERTIFICATE_AUTHORITY_URL")
 s3_client = boto3.client('s3')
 csv_bucket = os.environ.get("TRAIL_CSV_BUCKET")
+v1_device_bucket = os.environ.get("V1_DEVICE_BUCKET")
 
 cognito = boto3.client('cognito-idp')
 COGNITO_USER_POOL_ID = os.environ.get("COGNITO_USER_POOL_ID")
 user_groups = {"user": 0, "trail_manager": 1, "admin": 2, "root_admin": 3}
-CA_CERT_PATH = "../../tmp/root_ca.crt"
+CA_CERT_PATH = "/tmp/root_ca.crt"
+
+ALLOW_TEST_EXPIRATION = os.environ.get("ALLOW_TEST_EXPIRATION", "false").lower() == "true"
+
+
+def device_secret_id(device_name):
+    """
+    Quick conversion helper that converts from device name to the actual secrets manager path that's appended with the
+    deploy env. Ex "deviceName" in "prod" becomes "prod/deviceName"
+    :param device_name: Device name
+    :return: Environment appended to the device name as the path
+    """
+    return f"{os.environ['DEPLOY_ENV']}/{device_name}"
+
+
+def ca_secret_id(name):
+    """
+    Quick conversion helper that converts from cert-auth filename to the actual secrets manager path that's appended with the
+    deploy env. Ex "root-cert" in "prod" becomes "prod/cert-auth/root-cert"
+    :param name: File name
+    :return: Environment appended to the file name as the path
+    """
+    return f"{os.environ['DEPLOY_ENV']}/cert-auth/{name}"
 
 
 def check_ca_health():
@@ -58,6 +86,9 @@ def check_ca_health():
     verifies the certificate against the certificate authority root certificate, and returns the response
     :return: health response
     """
+    if not CA_URL:
+        return {"status": "error",
+                "message:": "Certificate Authority URL not configured, or broken environment variable"}
     ca_cert = get_root_ca_cert()
     response = requests.get(f"{CA_URL}/health", verify=ca_cert)
     return response.json()
@@ -74,8 +105,8 @@ def gen_one_time_token(device_csr, device_name):
     :return: One time token string for the request. Valid for 300 seconds after creation.
     """
     # grab step ca pieces from secrets manager, retrieve values needed from config
-    provisioner_password = secrets_client.get_secret_value(SecretId="cert-auth/ca-password")["SecretString"].strip()
-    ca_config_file = secrets_client.get_secret_value(SecretId="cert-auth/ca-config")["SecretString"]
+    provisioner_password = secrets_client.get_secret_value(SecretId=ca_secret_id("ca-password"))["SecretString"].strip()
+    ca_config_file = secrets_client.get_secret_value(SecretId=ca_secret_id("ca-config"))["SecretString"]
     ca_config_json = json.loads(ca_config_file)
     provisioner_list = ca_config_json["authority"]["provisioners"]
     provisioner = next(p for p in provisioner_list if p["name"] == "device-provisioner")
@@ -203,12 +234,13 @@ def get_root_ca_cert():
     :return: path to the root ca file
     """
     if not os.path.exists(CA_CERT_PATH):
-        os.makedirs("../../tmp", exist_ok=True)
+        os.makedirs("/tmp", exist_ok=True)  # should already exist but redundancy is great
         sm = boto3.client("secretsmanager")
-        response = sm.get_secret_value(SecretId="cert-auth/root-ca-cert")
+        response = sm.get_secret_value(SecretId=ca_secret_id("root-ca-cert"))
         with open(CA_CERT_PATH, "w") as f:
             f.write(response["SecretString"])
     return CA_CERT_PATH
+
 
 def convert_decimals(obj):
     if isinstance(obj, list):
@@ -240,6 +272,7 @@ def timestamp_conversion(timestamp, time_increment):
         return int(dt_timestamp.replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp())
     return None
 
+
 def get_next_registration_id() -> int:
     print("Retrieving next registration_id")
     # Get all existing registrations to find next available ID
@@ -257,6 +290,7 @@ def get_next_registration_id() -> int:
         new_registration_id = 1
 
     return new_registration_id
+
 
 def get_next_trail_id() -> int:
     print("Retrieving next trail_id")
@@ -276,6 +310,7 @@ def get_next_trail_id() -> int:
 
     return new_trail_id
 
+
 def get_next_device_id() -> int:
     print("Retrieving next device_id")
     # Get all existing devices to find next available ID
@@ -294,6 +329,7 @@ def get_next_device_id() -> int:
 
     return new_device_id
 
+
 def get_next_device_trail_id() -> int:
     print("Retrieving next device_trail_id")
     # Get all existing device_trails to find next available ID
@@ -311,6 +347,7 @@ def get_next_device_trail_id() -> int:
         new_device_trail_id = 1
 
     return new_device_trail_id
+
 
 def get_device_trail_id(device_id, trail_id=None):
     """
@@ -390,3 +427,130 @@ def cors_headers():
         "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type,Authorization"
     }
+
+def upload_trail_data(event, context):
+    try:
+        body = event.get("body", {})
+        if isinstance(body, str):
+            body = json.loads(body)
+        trail_id_raw = body.get("trail_id")
+        data = body.get("data", [])
+
+        if trail_id_raw is None:
+            raise ValueError("Missing required field: trail_id")
+
+        if not data:
+            raise ValueError("Data array cannot be empty")
+
+        trail_id = int(trail_id_raw)
+
+        # Build data structures for day/week/month
+        daily_logs = defaultdict(lambda: {"count": 0})
+        weekly_logs = defaultdict(lambda: {"count": 0})
+        monthly_logs = defaultdict(lambda: {"count": 0})
+        row_data: dict[tuple, dict] = {}
+
+        # some input validation and loading data into a format we can load into table
+        for idx, point in enumerate(data):
+            timestamp_raw = point.get("timestamp") or point.get("ts")
+            device_id = point.get("device_id") or body.get("device_id")
+            count = point.get("count") or body.get("count")
+
+            missing = []
+            if timestamp_raw is None:
+                missing.append("timestamp")
+            if device_id is None:
+                missing.append("device_id")
+            if count is None:
+                missing.append("count")
+
+            if missing:
+                raise ValueError(f"Missing required fields (data[{idx}]): {', '.join(missing)}")
+
+            try:
+                timestamp = int(timestamp_raw)
+            except (ValueError, TypeError):
+                return {
+                    "statusCode": 400,
+                    "headers": cors_headers(),
+                    "body": json.dumps({"error": f"Invalid timestamp format (data[{idx}])"})
+                }
+
+            timestamp_key = (device_id, timestamp)
+            row_data[timestamp_key] = {"count": count}
+
+        device_trail_id_cache = {}
+        for (device_id, hour_ts), data in row_data.items():
+            hour_ts = timestamp_conversion(hour_ts, "hour")
+            if device_id not in device_trail_id_cache:
+                device_trail_id_cache[device_id] = get_device_trail_id(device_id, trail_id)[0]
+            device_trail_id = device_trail_id_cache[device_id]
+
+            current_day = (device_trail_id, timestamp_conversion(hour_ts, "day"))
+            current_week = (device_trail_id, timestamp_conversion(hour_ts, "week"))
+            current_month = (device_trail_id, timestamp_conversion(hour_ts, "month"))
+
+            # populate counts on the daily/weekly/monthly levels
+            daily_logs[current_day]["count"] += data["count"]
+            weekly_logs[current_week]["count"] += data["count"]
+            monthly_logs[current_month]["count"] += data["count"]
+
+        # Send data to hour table
+        with device_trail_log_hour_table.batch_writer() as batch:
+            for (device_id, hour_ts), data in row_data.items():
+                batch.put_item(Item={
+                    "device_trail_id": device_trail_id_cache[device_id],
+                    "start": hour_ts,
+                    "count": data["count"],
+                })
+        print(f"writing {len(row_data)} to hour database")
+
+        # Send data to day table
+        with device_trail_log_day_table.batch_writer() as batch:
+            for (device_trail_id, day_ts), data in daily_logs.items():
+                batch.put_item(Item={
+                    "device_trail_id": device_trail_id,
+                    "start": day_ts,
+                    "count": data["count"]
+                })
+        print(f"writing {len(daily_logs)} to day database")
+
+        # Send data to week table
+        with device_trail_log_week_table.batch_writer() as batch:
+            for (device_trail_id, week_ts), data in weekly_logs.items():
+                batch.put_item(Item={
+                    "device_trail_id": device_trail_id,
+                    "start": week_ts,
+                    "count": data["count"]
+                })
+        print(f"writing {len(weekly_logs)} to week database")
+
+        # Send data to month table
+        with device_trail_log_month_table.batch_writer() as batch:
+            for (device_trail_id, month_ts), data in monthly_logs.items():
+                batch.put_item(Item={
+                    "device_trail_id": device_trail_id,
+                    "start": month_ts,
+                    "count": data["count"]
+                })
+        print(f"writing {len(monthly_logs)} to month database")
+
+        return {
+            "statusCode": 200,
+            "headers": cors_headers(),
+            "body": json.dumps({"message": "Trail data uploaded"})
+        }
+    except ValueError as e:
+        print(e)
+        return {
+            "statusCode": 400,
+            "headers": cors_headers(),
+            "body": json.dumps({"error": str(e)})
+        }
+    except Exception as e:
+        print(e)
+        return {
+            "statusCode": 500,
+            "headers": cors_headers(),
+            "body": json.dumps({"error": f"Internal server error: {str(e)}"})
+        }

@@ -94,7 +94,7 @@ terraform output route53_nameservers
 - Geographic restrictions
 - Optimized caching
 
-See [DEPLOYMENT_CLOUDFRONT.md](terraform/DEPLOYMENT_CLOUDFRONT.md) for detailed CloudFront setup.
+See [CERTIFICATE_OVERVIEW.md](terraform/CERTIFICATE_OVERVIEW.md) for detailed CloudFront setup.
 
 ## Key Variables
 
@@ -199,7 +199,7 @@ Ensure that your AWS IAM user has sufficient permissions for:
 
 - **Github Actions**: See [.github/GITHUB_ACTIONS.md](.github/GITHUB_ACTIONS.md)
 - **React Frontend**: See [swen-project-react-app/REACT_FRONTEND.md](swen-project-react-app/REACT_FRONTEND.md)
-- **CloudFront/Route53 Deployment**: See [terraform/DEPLOYMENT_CLOUDFRONT_ROUTE53.md](terraform/DEPLOYMENT_CLOUDFRONT_ROUTE53.md)
+- **CloudFront/API Gateway Deployment**: See [terraform/CERTIFICATE_OVERVIEW_ROUTE53.md](terraform/CERTIFICATE_OVERVIEW_ROUTE53.md)
 - **API Documentation**: See [API_DOCUMENTATION.md](API_DOCUMENTATION.md)
 - **Testing**: See [tests/TESTING_OVERVIEW.md](testing/TESTING_OVERVIEW.md)
 - **API Testing**: See [tests/api_tests/API_TESTING.md](testing/api_tests/API_TESTING.md)

@@ -5,7 +5,8 @@ variable "deploy_env" {
 
 locals {
   local_run = var.deploy_env == "local"
-  test_run = var.deploy_env == "test"
+  test_run = startswith(var.deploy_env, "test")
+  prod_run = var.deploy_env == "prod"
   react_app_directory = local.local_run ? "../swen-project-react-app" : "./swen-project-react-app"
   lambda_code_directory = local.local_run ? "../lambdas" : "./lambdas"
   test_directory = local.local_run ? "../tests" : "./tests"
@@ -31,7 +32,7 @@ locals {
   use_domain = !local.local_run && !local.test_run
   domain = "trailcount.io"
   cloudfront_sub_domain = "${var.deploy_env}"
-  api_sub_domain = "public-api-${var.deploy_env}"
+  public_api_sub_domain = "public-api-${var.deploy_env}"
   registration_api_sub_domain = "registration-api-${var.deploy_env}"
   device_api_sub_domain = "device-api-${var.deploy_env}"
   verification_email = local.local_run ? var.local_user_email : "TrailCount@auth.${local.domain}"
@@ -80,4 +81,18 @@ resource "random_integer" "random_suffix" {
 variable "step_ca_version" {
   type    = string
   default = "0.30.2"
+}
+
+variable "fire_up_CA" {
+  description = "Activate to build the full certificate authority, including the EC2 and the VPC endpoints to access it. EXPENSIVE, should not be on for non demo/prod environments with the exception of running tests."
+  type = bool
+  default = false
+}
+
+locals {
+  enable_CA_resources = contains(["trailblazers", "prod"], var.deploy_env) || var.fire_up_CA
+}
+
+locals {
+  allow_test_expiration = !local.prod_run
 }

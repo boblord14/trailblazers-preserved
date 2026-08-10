@@ -72,7 +72,7 @@ npm run dev
 
 ## Deployment
 
-The React app is automatically deployed to S3 via Terraform. See the main [README.md](../README.md) and [DEPLOYMENT_CLOUDFRONT_ROUTE53.md](../terraform/DEPLOYMENT_CLOUDFRONT_ROUTE53.md) for deployment instructions.
+The React app is automatically deployed to S3 via Terraform. See the main [README.md](../README.md) and [CERTIFICATE_OVERVIEW_ROUTE53.md](../terraform/CERTIFICATE_OVERVIEW_ROUTE53.md) for deployment instructions.
 
 ### Environment Variables
 

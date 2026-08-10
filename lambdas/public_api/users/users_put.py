@@ -22,7 +22,7 @@ def change_user_group(event, context):
         if not caller_role:
             print("Error: caller role not found when needed")
             return {
-                    "statusCode": 400,
+                    "statusCode": 403,
                     "headers": cors_headers(),
                     "body": json.dumps({"error": "Unable to determine caller's role"})
                 }
@@ -33,7 +33,7 @@ def change_user_group(event, context):
         print(f"Attempting to update user groups for user [{target_username}] to role [{target_user_role}] as a [{caller_role}]")
         try:
             user = cognito.admin_get_user(Username=target_username, UserPoolId=COGNITO_USER_POOL_ID)
-        except:
+        except Exception:
             raise ValueError(f"User with username [{target_username}] not found")
 
         if not user["Enabled"]:
@@ -44,7 +44,7 @@ def change_user_group(event, context):
         current_target_users_groups = cognito.admin_list_groups_for_user(Username=target_username, UserPoolId=COGNITO_USER_POOL_ID)["Groups"]
         current_target_user_role = max([group["GroupName"] for group in current_target_users_groups if group["GroupName"] in user_groups], key=lambda x: user_groups[x], default="user")
         if user_groups[current_target_user_role] >= user_groups[caller_role]:
-            raise PermissionError("Invalid permissions to set user to specified target_user_role")
+            raise PermissionError(f"Invalid permissions to change role of user with role [{current_target_user_role}]")
         for group in current_target_users_groups:
             if group["GroupName"] in end_target_groups:
                 end_target_groups.remove(group["GroupName"])
