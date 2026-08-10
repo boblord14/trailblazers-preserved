@@ -14,7 +14,6 @@ def load_module():
 
 def test_confirm_new_user(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]

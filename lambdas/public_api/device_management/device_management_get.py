@@ -15,14 +15,17 @@ def get_device_management(event, context):
         device_id_list = multi_params.get('device_id')
 
         if device_id_list is None: raise ValueError("Missing required field(s): device_id")
+        if not len(device_id_list): raise ValueError("Field device_id must not be empty")
+
         if not all(id.isdigit() for id in device_id_list):
-            raise ValueError("Invalid device_id_list format")
+            raise ValueError("Invalid device_id format")
 
         device_id_list_decimals = [Decimal(id) for id in device_id_list]
 
-        if limit is not None and not limit.isdigit():
+        if limit is not None and not limit.lstrip('-').isdigit():
             raise ValueError("Invalid limit format")
         limit = 5 if limit is None else int(limit)
+        if limit < -1: raise ValueError("Limit must not be negative (except -1 for no limit)")
 
         print(f"Retrieving device management information for device_id_list [{device_id_list}]")
         items = []

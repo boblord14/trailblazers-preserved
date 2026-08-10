@@ -14,7 +14,6 @@ def load_module():
 
 def test_promote_user(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]
@@ -46,7 +45,6 @@ def test_promote_user(aws_environment):
 
 def test_demote_user(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]
@@ -78,7 +76,6 @@ def test_demote_user(aws_environment):
 
 def test_unban_user(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]
@@ -117,7 +114,6 @@ def test_unban_user(aws_environment):
 
 def test_missing_permissions():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -139,7 +135,6 @@ def test_missing_permissions():
 
 def test_invalid_permissions():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -167,7 +162,6 @@ def test_invalid_permissions():
 
 def test_invalid_permissions_again():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -194,7 +188,6 @@ def test_invalid_permissions_again():
 
 def test_missing_target_username():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -220,7 +213,6 @@ def test_missing_target_username():
 
 def test_missing_target_user_role():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -246,7 +238,6 @@ def test_missing_target_user_role():
 
 def test_invalid_target_user_role():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -273,7 +264,6 @@ def test_invalid_target_user_role():
 
 def test_user_not_fount():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -299,6 +289,7 @@ def test_user_not_fount():
     assert body.get("error") == "User with username [testing] not found"
 
 def test_internal_server_exception(monkeypatch):
+    # Arrange
     module = load_module()
 
     event = {

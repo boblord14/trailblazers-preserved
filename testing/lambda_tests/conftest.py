@@ -35,6 +35,7 @@ TABLES = {
 }
 BUCKETS = {
     "TRAIL_CSV_BUCKET": f"{ENV}-trailcount-csv",
+    "BUCKET_NAME": f"{ENV}-trailcount-csv"
 }
 
 def load_test_data_module():
@@ -151,17 +152,8 @@ def create_tables():
         TABLES["DEVICE_TRAIL_TABLE"],
         "device_id",
         "N",
-        sort_key="id",
-        sort_type="N",
-        global_secondary_indexes=[
-        {
-            "IndexName": "trail-index",
-            "KeySchema": [
-                {"AttributeName": "trail_id", "KeyType": "HASH"}
-            ],
-            "Projection": {"ProjectionType": "ALL"},
-        }
-    ],
+        sort_key="date_installed",
+        sort_type="N"
     )
 
     # Registration
@@ -311,6 +303,11 @@ def create_s3():
     s3.create_bucket(
         Bucket=BUCKETS["TRAIL_CSV_BUCKET"]
     )
+    
+def create_buckets():
+    s3 = boto3.client("s3", region_name=AWS_REGION)
+    for bucket in set(BUCKETS.values()):
+        s3.create_bucket(Bucket=bucket)
 
 #
 # --------------------------------------------------------------------------
@@ -329,11 +326,16 @@ def aws_environment():
 
         user_pool_id, client_id = create_cognito()
 
+        create_buckets()
+
         # Tests execute here
         yield {
             "cognito": {
                 "user_pool_id": user_pool_id,
                 "client_id": client_id
+            },
+            "s3": {
+                "csv_bucket": BUCKETS["TRAIL_CSV_BUCKET"]
             }
         }
 
