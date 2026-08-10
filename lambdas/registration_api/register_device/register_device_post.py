@@ -9,7 +9,7 @@ from cryptography import x509
 import requests
 from boto3.dynamodb.conditions import Key
 from helper.helper_functions import device_table, registration_table, cors_headers, secrets_client, CA_URL, \
-    get_root_ca_cert, check_ca_health, gen_one_time_token, device_secret_id, device_log_table
+    get_root_ca_cert, check_ca_health, gen_one_time_token, device_secret_id, device_log_table, ALLOW_TEST_EXPIRATION
 
 TIMESTAMP_WINDOW = 120  # 2 min buffer from packet send time to parse time
 
@@ -31,6 +31,8 @@ def register_device(event, context):
 
     Once successful, the CSR will be stored in secrets manager for later renewals and the registration table entries will
     be updated with the time to live and date registered.
+
+    The "expiration" flag is for DEVICE EMU TESTING ONLY. Devices should not touch this.
     :param event:
     :param context:
     :return: Certificate
@@ -56,6 +58,12 @@ def register_device(event, context):
         provided_hmac = body.get("hmac")
         if not provided_hmac:
             raise ValueError("HMAC hash not provided")
+
+        exp_date = body.get("expiration")
+        if not exp_date or not ALLOW_TEST_EXPIRATION:
+            exp_flag = False
+        else:
+            exp_flag = True
 
         # time between submission too late? reject packet
         time_now = int(time.time())
@@ -119,8 +127,18 @@ def register_device(event, context):
         one_time_token = gen_one_time_token(csr, device_name)
 
         # cert exp date(max, min and default configured in step-ca setup in the ec2 file)
-        # set to default for now(change later)
-        not_after = (datetime.now(timezone.utc) + timedelta(hours=720)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        # set to default for now
+        # optional exp date set for TESTING ONLY. real devices should use default
+        if exp_flag:
+            try:
+                exp_time = datetime.strptime(exp_date, "%H:%M:%S")
+            except ValueError:
+                raise ValueError("Invalid expiration format, expected HH:MM:SS")
+            not_after = (datetime.now(timezone.utc) + timedelta(
+                hours=exp_time.hour, minutes=exp_time.minute, seconds=exp_time.second
+            )).strftime("%Y-%m-%dT%H:%M:%SZ")
+        else:
+            not_after = (datetime.now(timezone.utc) + timedelta(hours=720)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
         response = requests.post(
             f"{CA_URL}/1.0/sign",
