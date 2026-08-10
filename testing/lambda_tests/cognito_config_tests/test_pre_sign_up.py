@@ -14,7 +14,6 @@ def load_module():
 
 def test_sign_up_new_user(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]
@@ -53,7 +52,6 @@ def test_sign_up_new_user(aws_environment):
 
 def test_sign_up_existing_user_unconfirmed(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]
@@ -108,7 +106,6 @@ def test_sign_up_existing_user_unconfirmed(aws_environment):
 
 def test_sign_up_existing_user_confirmed(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]

@@ -14,7 +14,6 @@ def load_module():
 
 def test_get_regular_users():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -45,7 +44,6 @@ def test_get_regular_users():
 
 def test_get_limit():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -68,7 +66,6 @@ def test_get_limit():
 
 def test_get_banned_user(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]
@@ -105,7 +102,6 @@ def test_get_banned_user(aws_environment):
 
 def test_get_user_users():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -131,7 +127,6 @@ def test_get_user_users():
 
 def test_get_admin_users():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -157,7 +152,6 @@ def test_get_admin_users():
 
 def test_invalid_user_role():
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     event = {
@@ -179,7 +173,6 @@ def test_invalid_user_role():
 
 def test_ignore_unconfirmed_user(aws_environment):
     # Arrange
-    # THIS IS THE IMPORT STATEMENT - DO THIS FOR EVERY FUNCTION
     module = load_module()
 
     cognito = aws_environment["cognito"]
@@ -220,6 +213,7 @@ def test_ignore_unconfirmed_user(aws_environment):
     assert usernames == {"root_admin", "admin", "trail_manager", "user"}
 
 def test_internal_server_exception(monkeypatch):
+    # Arrange
     module = load_module()
 
     def raise_error(*args, **kwargs):

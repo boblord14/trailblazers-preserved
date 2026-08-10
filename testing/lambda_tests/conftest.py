@@ -35,6 +35,7 @@ TABLES = {
 }
 BUCKETS = {
     "TRAIL_CSV_BUCKET": f"{ENV}-trailcount-csv",
+    "BUCKET_NAME": f"{ENV}-trailcount-csv"
 }
 
 def load_test_data_module():
@@ -296,6 +297,11 @@ def create_cognito():
 
     return user_pool_id, client_id
 
+def create_buckets():
+    s3 = boto3.client("s3", region_name=AWS_REGION)
+    for bucket in set(BUCKETS.values()):
+        s3.create_bucket(Bucket=bucket)
+
 #
 # --------------------------------------------------------------------------
 # Fixtures
@@ -312,11 +318,16 @@ def aws_environment():
 
         user_pool_id, client_id = create_cognito()
 
+        create_buckets()
+
         # Tests execute here
         yield {
             "cognito": {
                 "user_pool_id": user_pool_id,
                 "client_id": client_id
+            },
+            "s3": {
+                "csv_bucket": BUCKETS["TRAIL_CSV_BUCKET"]
             }
         }
 

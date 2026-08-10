@@ -156,7 +156,7 @@ with open(Path(__file__).parent / "../../sample_data/month_logs.csv") as f:
 with open(Path(__file__).parent / "../../sample_data/device_logs.csv") as f:
     reader = csv.DictReader(f)
     for row in reader:
-        DAY_LOG_DATA.append({
+        DEVICE_LOG_DATA.append({
             "device_id": int(row["device_id"]),
             "time": int(row["time"]),
             "count": int(row["count"]),
@@ -170,7 +170,7 @@ with open(Path(__file__).parent / "../../sample_data/logs_recent.csv") as f:
     reader = csv.DictReader(f)
     current_midnight = datetime.now().astimezone(ZoneInfo("America/New_York")).replace(hour=0, minute=0, second=0, microsecond=0)
     for row in reader:
-        DAY_LOG_DATA.append({
+        DEVICE_LOG_DATA.append({
             "device_id": int(row["device_id"]),
             "time": int((current_midnight - timedelta(days=int(row["days_ago"]))).timestamp()),
             "count": int(row["count"]),
