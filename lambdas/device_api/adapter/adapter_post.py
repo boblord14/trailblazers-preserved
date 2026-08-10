@@ -69,7 +69,11 @@ def upload_adapted_device_data(event, context):
             "rsrp": body.get("rsrp"),
             "rsrq": body.get("rsrq"),
             "supply_mv": body.get("supply_mv"),
-            "hits": [entry.get("ts") for entry in data_points if entry.get("ts") is not None],
+            "hits": [
+                entry.get("ts", entry.get("timestamp"))
+                for entry in data_points
+                if entry.get("ts") is not None or entry.get("timestamp") is not None
+            ],
             "received_at": datetime.utcnow().isoformat(),
         }
 
