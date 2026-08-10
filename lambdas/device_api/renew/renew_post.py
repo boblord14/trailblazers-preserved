@@ -6,7 +6,8 @@ import time
 
 from cryptography import x509
 from boto3.dynamodb.conditions import Key
-from helper.helper_functions import device_table, registration_table, cors_headers, secrets_client, CA_URL, get_root_ca_cert, check_ca_health, gen_one_time_token
+from helper.helper_functions import device_table, registration_table, cors_headers, secrets_client, CA_URL, \
+    get_root_ca_cert, check_ca_health, gen_one_time_token, device_secret_id, device_log_table, ALLOW_TEST_EXPIRATION
 
 
 def renew_certificate(event, context):
@@ -22,6 +23,12 @@ def renew_certificate(event, context):
         device_name = body.get("device_name")
         if not device_name:
             raise ValueError("Device name not provided")
+
+        exp_date = body.get("expiration")
+        if not exp_date or not ALLOW_TEST_EXPIRATION:
+            exp_flag = False
+        else:
+            exp_flag = True
 
         # extract certificate info out of mtls pieces
         cert_subject = event.get("requestContext", {}).get("identity", {}).get("clientCert", {}).get("subjectDN")
@@ -77,7 +84,10 @@ def renew_certificate(event, context):
                 "body": json.dumps({"error": "Device is archived. Renewal rejected."})
             }
 
-        device_secrets = json.loads(secrets_client.get_secret_value(SecretId=str(device_name))["SecretString"])
+        if not reg_items[0].get("date_cert_issued"):
+            raise ValueError("Device has not been issued a certificate yet, try registering the device before attempting a renewal")
+
+        device_secrets = json.loads(secrets_client.get_secret_value(SecretId=device_secret_id(str(device_name)))["SecretString"])
         device_serial = device_secrets.get("device_ser_no")
         csr = device_secrets.get("csr")
 
@@ -91,8 +101,18 @@ def renew_certificate(event, context):
         one_time_token = gen_one_time_token(csr, device_name)
 
         # cert exp date(max, min and default configured in step-ca setup in the ec2 file)
-        # set to default for now(change later)
-        not_after = (datetime.now(timezone.utc) + timedelta(hours=720)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        # set to default for now
+        # optional exp date set for TESTING ONLY. real devices should use default
+        if exp_flag:
+            try:
+                exp_time = datetime.strptime(exp_date, "%H:%M:%S")
+            except ValueError:
+                raise ValueError("Invalid expiration format, expected HH:MM:SS")
+            not_after = (datetime.now(timezone.utc) + timedelta(
+                hours=exp_time.hour, minutes=exp_time.minute, seconds=exp_time.second
+            )).strftime("%Y-%m-%dT%H:%M:%SZ")
+        else:
+            not_after = (datetime.now(timezone.utc) + timedelta(hours=720)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
         response = requests.post(
             f"{CA_URL}/1.0/sign",
@@ -117,12 +137,18 @@ def renew_certificate(event, context):
         # registration table functionality
         registration_table.update_item(
             Key={"registration_id": reg_items[0]["registration_id"]},
-            UpdateExpression="SET date_registered = if_not_exists(date_registered, :dr), cert_time_to_live = :tl",
+            UpdateExpression="SET date_cert_issued = :dc, cert_time_to_live = :tl",
             ExpressionAttributeValues={
-                ":dr": time_now,
+                ":dc": time_now,
                 ":tl": time_to_live
             }
         )
+
+        device_log_table.put_item(Item={
+            "device_id": int(item.get("id")),
+            "time": time_now,
+            "log_type": "device_certificate_renewal",
+        })
 
         return {
             "statusCode": 200,

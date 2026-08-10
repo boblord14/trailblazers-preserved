@@ -3,8 +3,9 @@ import { TrailData } from '../../api';
 import './Modal.css';
 import { Button } from '../templates/button';
 import DeviceLogTable from "../tables/DeviceLogTable";
-import { EllipsisVertical, LoaderCircle } from "lucide-react"
+import { EllipsisVertical, LoaderCircle, RotateCcw } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuItem } from "../templates/dropdown-menu"
+import { DeviceLogType } from '@/lib/apiTypes';
 
 
 interface Device {
@@ -16,6 +17,7 @@ interface Device {
   date_manufactured?: number;
   date_retired?: number;
   current_trail_id?: number;
+  date_installed?: number;
   battery?: number;
   firmware_version?: string;
   is_blocked?: boolean;
@@ -25,17 +27,19 @@ interface Device {
 interface DeviceLog {
   device_id: number;
   time: number;
-  battery: number;
-  firmware_version: string;
-  count: number;
-  rssi: number;
-  rsrp: number;
-  rsrq: number;
+  log_type: DeviceLogType;
+  firmware_version: string | null;
+  battery: number | null;
+  rssi: number | null;
+  rsrp: number | null;
+  rsrq: number | null;
+  count: number | null;
 }
 
 interface Trail {
   id: number;
   name: string;
+  device_id: number | null;
 }
 
 enum DeviceAction {
@@ -43,6 +47,7 @@ enum DeviceAction {
   SETUP_DEVICE,
   VIEW_LOGS,
   ASSOCIATE_TRAIL,
+  INSTALL_DEVICE,
   EDIT_INFORMATION,
   ARCHIVE_DEVICE,
   BLOCK_DEVICE,
@@ -58,10 +63,12 @@ interface ActionsDropdownProps {
 
 function ActionsDropdown({currentAction, device, setCurrentAction}: ActionsDropdownProps) {
   const actionList: DeviceAction[] = [];
-  if (currentAction !== DeviceAction.VIEW_LOGS && device && device.current_trail_id && device.current_trail_id !== 0)
+  if (currentAction !== DeviceAction.VIEW_LOGS && device && device.date_registered && device.date_registered !== -1)
     actionList.push(DeviceAction.VIEW_LOGS);
-  if (currentAction !== DeviceAction.ASSOCIATE_TRAIL)
+  if (currentAction !== DeviceAction.ASSOCIATE_TRAIL && currentAction !== DeviceAction.INSTALL_DEVICE)
     actionList.push(DeviceAction.ASSOCIATE_TRAIL);
+  if (currentAction !== DeviceAction.INSTALL_DEVICE && currentAction !== DeviceAction.ASSOCIATE_TRAIL)
+    actionList.push(DeviceAction.INSTALL_DEVICE);
   if (currentAction !== DeviceAction.EDIT_INFORMATION)
     actionList.push(DeviceAction.EDIT_INFORMATION);
   if (currentAction !== DeviceAction.ARCHIVE_DEVICE)
@@ -74,7 +81,7 @@ function ActionsDropdown({currentAction, device, setCurrentAction}: ActionsDropd
       <div className="flex gap-2 text-xl items-center">
       <DropdownMenu>
           <DropdownMenuTrigger asChild>
-              <Button className="bg-white " size="icon" id="user-icon-button">
+              <Button className="bg-white hover:bg-gray-200" size="icon" id="user-icon-button">
                   <EllipsisVertical />
               </Button>
           </DropdownMenuTrigger>
@@ -107,12 +114,12 @@ interface DeviceModalProps {
   onClose: () => void;
   onUpdate: () => void;
   deviceId: number;
+  trailData: Trail[];
 }
 
-const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, deviceId }) => {
+const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, deviceId, trailData }) => {
   const [device, setDevice] = useState<Device | null>(null);
   const [deviceLogs, setDeviceLogs] = useState<DeviceLog[]>([]);
-  const [trails, setTrails] = useState<Trail[]>([]);
   const [currentAction, setCurrentAction] = useState<DeviceAction  | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -144,19 +151,20 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
     setNotes("");
     setCurrentAction(null);
     setLoading(true);
+    setError("");
+    setSuccess(""); 
   };
 
   const loadData = async () => {
     try {
-      if (deviceId !== 0) { 
-        const [deviceResponse, deviceLogResponse, trailsResponse] = await Promise.all([
+      if (deviceId !== 0) {
+        const [deviceResponse, deviceLogResponse] = await Promise.all([
           getDeviceMetadata([deviceId]), getDeviceLogs([deviceId], 5), getTrailMetadata()
         ])
 
-        if (deviceResponse.success && deviceLogResponse.success && trailsResponse.success) {
+        if (deviceResponse.success && deviceLogResponse.success) {
           const deviceData: Device[] = await deviceResponse.json;
-          const deviceLogData = await deviceLogResponse.json;
-          const trailsData = await trailsResponse.json;
+          const deviceLogData: DeviceLog[] = await deviceLogResponse.json;
 
           if (deviceData.length) {
             setDevice(deviceData.length ? deviceData[0] : null);
@@ -172,12 +180,18 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
               setCurrentAction(DeviceAction.SETUP_DEVICE);
             } else if (!deviceData[0]?.current_trail_id || deviceData[0]?.current_trail_id === 0) {
               setCurrentAction(DeviceAction.ASSOCIATE_TRAIL);
+            } else if (deviceData[0]?.current_trail_id && !deviceData[0]?.date_installed) {
+              setCurrentAction(DeviceAction.INSTALL_DEVICE);
             } else {
               setCurrentAction(DeviceAction.VIEW_LOGS);
             }
           }
-          setDeviceLogs(deviceLogData);
-          setTrails(trailsData);
+          setDeviceLogs(deviceLogData.map(log => {
+            return {
+                ...log,
+                log_type: Object.values(DeviceLogType).includes(log.log_type as DeviceLogType) ? log.log_type : DeviceLogType.Unknown,
+            };
+          }));
         } else {
           setCurrentAction(null);
           setError("Error loading data");
@@ -192,6 +206,30 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
       setLoading(false);
     }
   };
+
+  const reloadDeviceLogs = async () => {
+    setLoading(true);
+    try {
+      if (deviceId !== 0) {
+        const deviceLogResponse = await getDeviceLogs([deviceId], 5)
+
+        if (deviceLogResponse.success) {
+          const deviceLogData: DeviceLog[] = await deviceLogResponse.json;
+
+          setDeviceLogs(deviceLogData.map(log => {
+            return {
+                ...log,
+                log_type: Object.values(DeviceLogType).includes(log.log_type as DeviceLogType) ? log.log_type : DeviceLogType.Unknown,
+            };
+          }));
+        }
+      }
+    } catch (err) {
+      console.error('Error loading data:', err);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   const handleDelete = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -313,6 +351,29 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
           const errorData = await response.json;
           setError(errorData.error || 'Failed to update device trail association');
         }
+      } else if (currentAction === DeviceAction.INSTALL_DEVICE) {
+        if (!device?.id) {
+          setError("Unable to find device id");
+          return;
+        }
+        if (!device?.current_trail_id) {
+          setError('Could not find trail to mark device installed on.');
+          return;
+        }
+        const response = await updateDeviceTrailAssociation(device?.id, device?.current_trail_id);
+
+        if (response.success) {
+          setSuccess('Device marked installed successfully!');
+          setTimeout(() => {
+            onUpdate();
+            onClose();
+            setSuccess(null);
+            refreshVariables();
+          }, 1500);
+        } else {
+          const errorData = await response.json;
+          setError(errorData.error || 'Failed to mark device as installed');
+        }
       } else if (currentAction === DeviceAction.EDIT_INFORMATION) {
         setError("This feature is not yet implemented, sorry!");
       } else if (currentAction === DeviceAction.ARCHIVE_DEVICE) {
@@ -402,7 +463,7 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
   };
 
   const getTrailName = (trailId: number) => {
-    const trail = trails.find(t => t.id === trailId);
+    const trail = trailData.find(t => t.id === trailId);
     return trail ? trail.name : `Trail ${trailId}`;
   };
 
@@ -416,146 +477,162 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
                 <div className="font-primary text-white font-semibold text-xl">{deviceId === 0 ? "Create Device" : "Manage Device"}</div>
                 {deviceId !== 0 && (<div className="font-primary text-[#bbb] font-semibold">Device ID: {deviceId}</div>)}
                 {device && device?.current_trail_id && device?.current_trail_id !== 0 && (<div className="font-primary text-[#bbb] font-semibold">Current Trail: {getTrailName(device?.current_trail_id ?? 0)}</div>)}
+                {deviceId !==0 && (<div className="font-primary text-[#bbb] font-semibold break-all">Device Name: {deviceName}</div>)}
             </div>
           <button className="modal-close" onClick={onClose} data-testid="modal-close">×</button>
         </div>
-        <form onSubmit={handleSubmit}>
+        <form className="max-h-70 lg:max-h-100" onSubmit={handleSubmit}>
           <div className="modal-body min-h-50 relative">
-            {currentAction === DeviceAction.CREATE_DEVICE && (
-              <div className="flex flex-col items-center">
-                <div className="form-group w-150">
-                  <label htmlFor="device-name">Device Name: <span style={{ color: 'red' }}>*</span></label>
-                  <input
-                    id="device-name"
-                    type="text"
-                    value={deviceName}
-                    onChange={(e) => setDeviceName(e.target.value)}
-                    required
-                    placeholder="Enter device name"
-                    autoComplete="off"
-                  />
+            {!loading && (<>
+              {currentAction === DeviceAction.CREATE_DEVICE && (
+                <div className="flex flex-col items-center">
+                  <div className="form-group w-7/8 lg:w-150">
+                    <label htmlFor="device-name">Device Name: <span style={{ color: 'red' }}>*</span></label>
+                    <input
+                      id="device-name"
+                      type="text"
+                      value={deviceName}
+                      onChange={(e) => setDeviceName(e.target.value)}
+                      required
+                      placeholder="Enter device name"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="form-group w-7/8 lg:w-150">
+                    <label htmlFor="device-serial">Device Serial: <span style={{ color: 'red' }}>*</span></label>
+                    <input
+                      id="device-serial"
+                      type="text"
+                      value={deviceSerial}
+                      onChange={(e) => setDeviceSerial(e.target.value)}
+                      required
+                      placeholder="Enter device serial"
+                      autoComplete="off"
+                    />
+                  </div>
                 </div>
-                <div className="form-group w-150">
-                  <label htmlFor="device-serial">Device Serial: <span style={{ color: 'red' }}>*</span></label>
-                  <input
-                    id="device-serial"
-                    type="text"
-                    value={deviceSerial}
-                    onChange={(e) => setDeviceSerial(e.target.value)}
-                    required
-                    placeholder="Enter device serial"
-                    autoComplete="off"
-                  />
+              )}
+              {currentAction === DeviceAction.SETUP_DEVICE && (
+                <div className="flex flex-col items-center">
+                  <span className="font-bold text-xl mb-5">Please perform device setup process to associate this device.</span>
+                  <div className="form-group w-7/8 lg:w-150">
+                    <label htmlFor="device-name">Device Name:</label>
+                    <input
+                      id="device-name"
+                      type="text"
+                      value={deviceName}
+                      onChange={(e) => setDeviceName(e.target.value)}
+                      placeholder="Enter device name"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="form-group w-7/8 lg:w-150">
+                    <label htmlFor="device-serial">Device Serial:</label>
+                    <input
+                      id="device-serial"
+                      type="text"
+                      value={deviceSerial}
+                      onChange={(e) => setDeviceSerial(e.target.value)}
+                      placeholder="Enter device serial"
+                      autoComplete="off"
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
-            {currentAction === DeviceAction.SETUP_DEVICE && (
-              <div className="flex flex-col items-center">
-                <span className="font-bold text-xl mb-5">Please perform device setup process to associate this device.</span>
-                <div className="form-group w-150">
-                  <label htmlFor="device-name">Device Name:</label>
-                  <input
-                    id="device-name"
-                    type="text"
-                    value={deviceName}
-                    onChange={(e) => setDeviceName(e.target.value)}
-                    placeholder="Enter device name"
-                    autoComplete="off"
-                  />
+              )}
+              {currentAction === DeviceAction.VIEW_LOGS && (
+                <div className="w-full flex flex-col justify-center">
+                  <div className="flex justify-between w-full">
+                    <ActionsDropdown currentAction={DeviceAction.VIEW_LOGS} device={device} setCurrentAction={setCurrentAction}/>
+                    <Button className="bg-white hover:bg-gray-200" size="icon" id="user-icon-button" onClick={reloadDeviceLogs}>
+                        <RotateCcw/>
+                    </Button>
+                  </div>
+                  <DeviceLogTable data={deviceLogs} loading={loading}/>
                 </div>
-                <div className="form-group w-150">
-                  <label htmlFor="device-serial">Device Serial:</label>
-                  <input
-                    id="device-serial"
-                    type="text"
-                    value={deviceSerial}
-                    onChange={(e) => setDeviceSerial(e.target.value)}
-                    placeholder="Enter device serial"
-                    autoComplete="off"
-                  />
+              )}
+              {currentAction === DeviceAction.ASSOCIATE_TRAIL && (
+                <div className="w-full flex flex-col justify-center">
+                  <ActionsDropdown currentAction={DeviceAction.ASSOCIATE_TRAIL} device={device} setCurrentAction={setCurrentAction}/>
+                  <div className="form-group w-7/8 lg:w-150 m-auto">
+                    <label htmlFor="trail-select">Select Trail:</label>
+                    <select
+                      id="trail-select"
+                      value={selectedTrailId}
+                      onChange={(e) => setSelectedTrailId(Number(e.target.value))}
+                      required
+                    >
+                      <option value={0}>No Trail</option>
+                      {trailData.map((trail) => (
+                        <option key={trail.id} value={trail.id}>
+                          {trail.name} (ID: {trail.id}) {trail.device_id ? `(Current Device: ${trail.device_id})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              </div>
-            )}
-            {currentAction === DeviceAction.VIEW_LOGS && (
-              <div className="w-full flex flex-col justify-center">
-                <ActionsDropdown currentAction={DeviceAction.VIEW_LOGS} device={device} setCurrentAction={setCurrentAction}/>
-                <DeviceLogTable data={deviceLogs} loading={loading}/>
-              </div>
-            )}
-            {currentAction === DeviceAction.ASSOCIATE_TRAIL && (
-              <div className="w-full flex flex-col justify-center">
-                <ActionsDropdown currentAction={DeviceAction.ASSOCIATE_TRAIL} device={device} setCurrentAction={setCurrentAction}/>
-                <div className="form-group w-150 m-auto">
-                  <label htmlFor="trail-select">Select Trail:</label>
-                  <select
-                    id="trail-select"
-                    value={selectedTrailId}
-                    onChange={(e) => setSelectedTrailId(Number(e.target.value))}
-                    required
-                  >
-                    <option value={0}>No Trail</option>
-                    {trails.map((trail) => (
-                      <option key={trail.id} value={trail.id}>
-                        {trail.name} (ID: {trail.id})
-                      </option>
-                    ))}
-                  </select>
+              )}
+              {currentAction === DeviceAction.INSTALL_DEVICE && (
+                <div className="w-full flex flex-col justify-center">
+                  <ActionsDropdown currentAction={DeviceAction.INSTALL_DEVICE} device={device} setCurrentAction={setCurrentAction}/>
+                  <div className="form-group w-150 m-auto">
+                    <span className="font-bold text-xl mb-5">Mark this device as installed to begin collecting data.</span>
+                  </div>
                 </div>
-              </div>
-            )}
-            {currentAction === DeviceAction.EDIT_INFORMATION && (
-              <div className="w-full flex flex-col justify-center">
-                <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
-                <div className="form-group w-150 m-auto">
-                  <label htmlFor="notes">Notes (optional):</label>
-                  <textarea
-                    id="notes"
-                    rows={3}
-                    maxLength={150}
-                    style={{resize: "none"}}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Enter notes"
-                    autoComplete="off"
-                  />
+              )}
+              {currentAction === DeviceAction.EDIT_INFORMATION && (
+                <div className="w-full flex flex-col justify-center">
+                  <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
+                  <div className="form-group w-7/8 lg:w-150 m-auto">
+                    <label htmlFor="notes">Notes (optional):</label>
+                    <textarea
+                      id="notes"
+                      rows={3}
+                      maxLength={150}
+                      style={{resize: "none"}}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Enter notes"
+                      autoComplete="off"
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
-            {currentAction === DeviceAction.ARCHIVE_DEVICE && (
-              <div className="w-full flex flex-col justify-center">
-                <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
-                <span className="font-bold text-xl mb-5">Are you sure you want to archive this device?</span>
-                {device && device.current_trail_id && (<span className="text-lg mb-5">This will remove the association with the current trail.</span>)}
-                <span className="text-lg mb-5">The device will no longer be able to upload data.</span>
-              </div>
-            )}
-            {currentAction === DeviceAction.BLOCK_DEVICE && (
-              <div className="w-full flex flex-col justify-center">
-                <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
-                <span className="font-bold text-xl mb-5">Are you sure you want to block this device?</span>
-                {device && device.current_trail_id && (<span className="text-lg mb-5">This will remove the association with the current trail.</span>)}
-                <span className="text-lg mb-5">The device will no longer be able to upload data.</span>
-                <span className="text-red-500 text-lg mb-5">Only block this device if you have lost access to the device.</span>
-              </div>
-            )}
-            {currentAction === DeviceAction.UNARCHIVE_DEVICE && (
-              <div className="w-full flex flex-col justify-center">
-                <span className="font-bold text-xl mb-5">This device is currently archived.</span>
-                <span className="text-lg mb-5">Unarchive this device to perform device actions.</span>
-              </div>
-            )}
-            {currentAction === DeviceAction.UNBLOCK_DEVICE && (
-              <div className="w-full flex flex-col justify-center">
-                <span className="font-bold text-xl mb-5">This device is currently blocked.</span>
-                <span className="text-lg mb-5">Unblock this device to perform device actions.</span>
-              </div>
-            )}
+              )}
+              {currentAction === DeviceAction.ARCHIVE_DEVICE && (
+                <div className="w-full flex flex-col justify-center">
+                  <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
+                  <span className="font-bold text-xl mb-5">Are you sure you want to archive this device?</span>
+                  {device && device.current_trail_id && (<span className="text-lg mb-5">This will remove the association with the current trail.</span>)}
+                  <span className="text-lg mb-5">The device will no longer be able to upload data.</span>
+                </div>
+              )}
+              {currentAction === DeviceAction.BLOCK_DEVICE && (
+                <div className="w-full flex flex-col justify-center">
+                  <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
+                  <span className="font-bold text-xl mb-5">Are you sure you want to block this device?</span>
+                  {device && device.current_trail_id && (<span className="text-lg mb-5">This will remove the association with the current trail.</span>)}
+                  <span className="text-lg mb-5">The device will no longer be able to upload data.</span>
+                  <span className="text-red-500 text-lg mb-5">Only block this device if you have lost access to the device.</span>
+                </div>
+              )}
+              {currentAction === DeviceAction.UNARCHIVE_DEVICE && (
+                <div className="w-full flex flex-col justify-center">
+                  <span className="font-bold text-xl mb-5">This device is currently archived.</span>
+                  <span className="text-lg mb-5">Unarchive this device to perform device actions.</span>
+                </div>
+              )}
+              {currentAction === DeviceAction.UNBLOCK_DEVICE && (
+                <div className="w-full flex flex-col justify-center">
+                  <span className="font-bold text-xl mb-5">This device is currently blocked.</span>
+                  <span className="text-lg mb-5">Unblock this device to perform device actions.</span>
+                </div>
+              )}
+            </>)}
 
             {loading && (
               <LoaderCircle
                 size={80}
                 strokeWidth={2}
-                className="absolute left-1/2 -translate-x-1/2 top-1/4 z-10000000 animate-spin text-navbar"
+                className="absolute left-1/2 -translate-x-1/2 top-1/4 z-50 animate-spin text-navbar"
               />
             )}
             {error && <div className="error-message">{error}</div>}
@@ -590,6 +667,13 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
             <div className="modal-footer">
               <Button variant="primary" disabled={submitting}>
                 {submitting ? 'Associating...' : 'Associate Device'}
+              </Button>
+            </div>
+          )}
+          {currentAction === DeviceAction.INSTALL_DEVICE && (
+            <div className="modal-footer">
+              <Button variant="primary" disabled={submitting}>
+                {submitting ? 'Marking Installed...' : 'Mark Installed'}
               </Button>
             </div>
           )}

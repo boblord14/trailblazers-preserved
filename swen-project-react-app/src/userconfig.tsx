@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { TrailData } from "./api";
 import UserDataTable from "./components/tables/UserDataTable";
 import type { UserRow } from "./components/tables/UserDataTable";
-import AccountDataTable from "./components/tables/AccountDataTable";
+import AccountDataTable from "./components/modals/UserDataModal";
 import { useMediaQuery } from "react-responsive";
 import { Role, useAuth } from "./AuthContext";
 
@@ -27,19 +27,19 @@ type DeviceType = {
   }
 
   const Desktop = ({children}: DeviceType) => {
-    const isDesktop = useMediaQuery({ minWidth: 500 })
+    const isDesktop = useMediaQuery({ minWidth: 1024 })
     return isDesktop ? children : null
   }
   const Mobile = ({children}: DeviceType) => {
-    const isMobile = useMediaQuery({maxWidth: 499})
+    const isMobile = useMediaQuery({maxWidth: 1023})
     return isMobile ? children: null
   }
 
 const Privileges = () => {
-    const [users, setUsers] = useState<string[]>([]);
     const [userListData, setUserListData] = useState<Array<User>>([]);
     const [selectedUser, setSelectedUser] = useState<Array<User>>([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [loading, setLoading] = useState(true);
 
     const { getUsers } = TrailData();
 
@@ -68,8 +68,6 @@ const Privileges = () => {
                     return;
                 }
 
-                setUsers(data.filter((user) => stringToEnum[user.role] < currentRole).map((user) => user.username));
-
                 const filteredUsers = data.filter((user) => stringToEnum[user.role] < currentRole).map((user) => ({
                         user_id: user.user_id,
                         username: user.username,
@@ -82,15 +80,19 @@ const Privileges = () => {
                     filteredUsers
                 );
                 
-                const newSelectedUser = filteredUsers.find((user) => user.user_id === selectedUser[0].user_id);
-                console.log(newSelectedUser);
-                if (newSelectedUser != undefined) {
-                    setSelectedUser([newSelectedUser]);
+                //Only reloads selectedUser if a user is selected (when the modal is open)
+                if (selectedUser[0] != undefined) {
+                    const newSelectedUser = filteredUsers.find((user) => user.user_id === selectedUser[0].user_id);
+                    console.log(newSelectedUser);
+                    if (newSelectedUser != undefined) {
+                        setSelectedUser([newSelectedUser]);
+                    }
                 }
-                
             }
         } catch (error) {
             console.error("Error loading users:", error);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -111,13 +113,9 @@ const Privileges = () => {
 
             {/* Render users */}
             <div className="lg:p-4 p-2">
-                {users.length === 0 ? (
-                    <div>Loading...</div>
-                ) : (
-                    <div className="pt-4 lg:m-4">
-                        <UserDataTable data={userListData} onRefresh={loadUsers} onRowClick={handleRowClick} />
-                    </div>
-                )}
+                <div className="pt-4 lg:m-4">
+                    <UserDataTable data={userListData} loading={loading} onRefresh={loadUsers} onRowClick={handleRowClick} />
+                </div>
             </div>
             {isModalOpen && <Mobile>
                 <AccountDataTable data={selectedUser} onClose={handleModalClose} onRefresh={loadUsers}/>

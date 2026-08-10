@@ -1,6 +1,6 @@
-# CloudFront and Route53 Deployment Guide
+# CloudFront and API Gateway Deployment Guide
 
-This guide explains how to configure and deploy the Trail Count application using AWS CloudFront (CDN) for production use.
+This guide explains how to configure and deploy the Trail Count application using AWS CloudFront (CDN) and API Gateway for production use. This will go over obtaining a certificate for the trailcount domain in AWS Certificate Manager, and configuring the domain registrar to use the custom domain.
 
 ## Overview
 
@@ -15,7 +15,7 @@ The infrastructure supports the follwing:
 
 ## Prerequisites
 
-Before deploying with CloudFront and Route53, ensure you have:
+Before deploying with CloudFront and API Gateway, ensure you have:
 
 1. **AWS Account** with appropriate permissions
 2. **Domain Name** (if using custom domain)
@@ -26,6 +26,7 @@ Variables are defined in [variables.tf](variables.tf), these can be overridden t
 
 ### Required Variable to Set For Custom Domain (Handled By Github Actions)
 
+This certificate can be created in [Step 1: Obtain SSL Certificate](#step-1-obtain-ssl-certificate-if-using-custom-domain) if it doesn't already exist
 ```hcl
 # ACM Certificate ARN (must be in us-east-1 region)
 # Get this from AWS Certificate Manager console
@@ -39,8 +40,12 @@ acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/12345678-1
   use_domain = !local.local_run && !local.test_run
   # The Root Domain
   domain = "trailcount.io"
-  # The Sub Domain To Prefix The Domain With
-  sub_domain = "trailblazers-${var.deploy_env}"
+  # The Cloudfront Sub Domain To Prefix The Domain With
+  cloudfront_sub_domain = "${var.deploy_env}"
+  # The API Gateway Sub Domains To Prefix The Domain With
+  public_api_sub_domain = "public-api-${var.deploy_env}"
+  registration_api_sub_domain = "registration-api-${var.deploy_env}"
+  device_api_sub_domain = "device-api-${var.deploy_env}"
 ```
 
 ### Optional Variables
@@ -100,16 +105,19 @@ This will automatically trigger the github action to apply your changes
 
 After `terraform apply` completes:
 
-1. Get the terraform apply output and look for `website_url`
+1. Get the terraform apply output and look for `website_url`, `public_api_domain`, `device_api_domain`, `registration_api_domain`
 
-2. Add your domain url to the domain registrar (In our case squarespace)
+2. For every output, add your domain url to the domain registrar (In our case squarespace)
  -  Navigate to DNS -> DNS Settings
  - Add a record under `Custom records`
  - Enter in type: `CNAME`
- - Enter in name: `<DEPLOY_ENV>`
+ - Enter in name: The local value for the specific record (eg. `cloudfront_sub_domain`, `public_api_sub_domain`, `device_api_sub_domain`, `registration_api_sub_domain`)
+   - **Note: This is the value of the local, not the characters itself, so for cloudfront_sub_domain it may be "_tst_" rather than "_cloudfront_sub_domain_"**
  - Priority will be `-` and TTL can be left at `4 hrs`
- - Enter in alias data: `website_url` from the apply
- - Wait for DNS propagation (can take up to 48 hours, usually much faster)
+ - Enter in alias data: The output for the specific record from the apply (eg. `website_url`, `public_api_domain_name`, `device_api_domain_name`, `registration_api_domain_name`)
+   - **Note: This is the value of the output, not the characters itself, so for website_url it may be "_d1nh34ynss96u1.cloudfront.net_" rather than "_website_url_"**
+ - Wait for DNS propagation (Allegedly can take up to 48 hours, usually much faster (~2 minutes))
+ - If DNS propagation isn't happening (The custom domain doesn't work), Ensure that you only have the **subdomain** input for squarespace, ommitting the full domain (ie. do "_tst_" instead of "_tst.trailcount.io_")
 
 ## Configuration Options
 
@@ -138,7 +146,7 @@ The CloudFront distribution is configured with:
 
 ### DNS Propagation
 
-- DNS changes can take 24-48 hours to propagate globally
+- DNS changes can take 24-48 hours to propagate globally, usually happens much faster (~2 minutes)
 - Usually propagates within a few hours
 - Use `dig` or `nslookup` to check propagation status
 

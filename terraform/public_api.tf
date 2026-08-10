@@ -165,9 +165,9 @@ resource "aws_api_gateway_rest_api" "public_api" {
   name = "${var.deploy_env}_trailcount_public_api"
 }
 
-resource "aws_api_gateway_domain_name" "api_domain" {
+resource "aws_api_gateway_domain_name" "public_api_domain" {
   count = local.use_domain ? 1 : 0
-  domain_name = "${local.api_sub_domain}.${local.domain}"
+  domain_name = "${local.public_api_sub_domain}.${local.domain}"
   regional_certificate_arn = var.acm_certificate_arn
 
   endpoint_configuration {
@@ -182,7 +182,7 @@ resource "aws_api_gateway_base_path_mapping" "api_mapping" {
   count = local.use_domain ? 1 : 0
   api_id      = aws_api_gateway_rest_api.public_api.id
   stage_name  = aws_api_gateway_stage.api_stage.stage_name
-  domain_name = aws_api_gateway_domain_name.api_domain[0].domain_name
+  domain_name = aws_api_gateway_domain_name.public_api_domain[0].domain_name
 }
 
 resource "aws_api_gateway_stage" "api_stage" {
@@ -281,6 +281,8 @@ resource "aws_lambda_function" "public_api_lambdas" {
       TRAIL_CSV_BUCKET = aws_s3_bucket.csv_bucket.bucket
       COGNITO_USER_POOL_ID = aws_cognito_user_pool.user_pool.id
       DEVICE_LOG_TABLE = aws_dynamodb_table.device_log_table.name
+      DEPLOY_ENV = var.deploy_env
+      CERTIFICATE_AUTHORITY_URL = local.enable_CA_resources ? "https://${aws_instance.ca_instance[0].private_ip}:9000" : ""
     }
   }
 }
@@ -424,13 +426,13 @@ resource "aws_api_gateway_deployment" "public_api_deployment" {
     )))
   }
 
-  lifecycle {
-    create_before_destroy = true
-  }
-
   depends_on = [
     aws_api_gateway_integration.public_api_integrations,
     aws_api_gateway_integration.public_api_options_integrations,
     aws_api_gateway_integration_response.public_api_options_integration_responses
   ]
+}
+
+output "public_api_domain_name" {
+  value = local.use_domain ? aws_api_gateway_domain_name.public_api_domain[0].regional_domain_name : null
 }
