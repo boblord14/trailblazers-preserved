@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import DataTable, { TableColumn } from "react-data-table-component";
 import { useMediaQuery } from "react-responsive";
+import { DeviceDataTableFilter, DeviceTableFilter, DeviceTableFilterColumn, DeviceTableFilterType } from "../filters/DeviceDataTableFilter";
 
 export interface DeviceRow {
   name: string;
@@ -16,11 +17,12 @@ interface Props {
   data: DeviceRow[];
   loading: boolean;
   onRowClick?: (device: DeviceRow) => void;
+  areaData: Record<string, string[]>;
 }
 
 type DeviceType = {
-    children: React.ReactNode;
-  }
+  children: React.ReactNode;
+}
 
 const Desktop = ({children}: DeviceType) => {
   const isDesktop = useMediaQuery({ minWidth: 1024 })
@@ -31,15 +33,35 @@ const Mobile = ({children}: DeviceType) => {
   return isMobile ? children: null
 }
 
-const columns: TableColumn<DeviceRow>[] = [
+const getColumns = (filters: DeviceTableFilter[], setFilters: (filters: DeviceTableFilter[]) => void, validAreas: string[]): TableColumn<DeviceRow>[] => [
   {
-    name: "Device Name",
+    name: <DeviceDataTableFilter
+      name="Device Name"
+      column={DeviceTableFilterColumn.NAME}
+      areaOptions={[]}
+      isMobile={false}
+      onApply={(filter) => {
+        setFilters(
+          filter ? [...filters.filter(f => f.column !== DeviceTableFilterColumn.NAME), filter] : filters.filter(f => f.column !== DeviceTableFilterColumn.NAME)
+        );
+      }}
+    />,
     selector: (row) => row.name,
     sortable: true,
     grow: 2,
   },
     {
-    name: "Associated Trail",
+    name: <DeviceDataTableFilter
+      name="Associated Trail"
+      column={DeviceTableFilterColumn.TRAIL}
+      areaOptions={validAreas}
+      isMobile={false}
+      onApply={(filter) => {
+        setFilters(
+          filter ? [...filters.filter(f => f.column !== DeviceTableFilterColumn.TRAIL), filter] : filters.filter(f => f.column !== DeviceTableFilterColumn.TRAIL)
+        );
+      }}
+    />,
     sortable: true,
     cell: (row) => {
         if(row.trailName == null)
@@ -99,17 +121,37 @@ const columns: TableColumn<DeviceRow>[] = [
   },
 ];
 
-const columnsMobile: TableColumn<DeviceRow>[] = [
+const getColumnsMobile = (filters: DeviceTableFilter[], setFilters: (filters: DeviceTableFilter[]) => void, validAreas: string[]): TableColumn<DeviceRow>[] => [
   {
-    name: "Device Name",
-    selector: (row) => row.name,
+    name: <DeviceDataTableFilter
+      name="Device Name"
+      column={DeviceTableFilterColumn.NAME}
+      areaOptions={[]}
+      isMobile={true}
+      onApply={(filter) => {
+        setFilters(
+          filter ? [...filters.filter(f => f.column !== DeviceTableFilterColumn.NAME), filter] : filters.filter(f => f.column !== DeviceTableFilterColumn.NAME)
+        );
+      }}
+    />,
+    selector: (row) => row.name.length > 13 ? `${row.name.slice(0, 13)}...` : row.name,
     sortable: true,
     center: true,
-    grow: 0,
+    grow: 1,
     minWidth: "120px",
   },
   {
-    name: "Associated Trail",
+    name: <DeviceDataTableFilter
+      name="Associated Trail"
+      column={DeviceTableFilterColumn.TRAIL}
+      areaOptions={validAreas}
+      isMobile={true}
+      onApply={(filter) => {
+        setFilters(
+          filter ? [...filters.filter(f => f.column !== DeviceTableFilterColumn.TRAIL), filter] : filters.filter(f => f.column !== DeviceTableFilterColumn.TRAIL)
+        );
+      }}
+    />,
     sortable: true,
     cell: (row) => {
         if(row.trailName == null)
@@ -219,13 +261,53 @@ const customStylesMobile = {
   },
 };
 
-const DeviceDataTable: React.FC<Props> = ({ data, loading, onRowClick }) => {
+const DeviceDataTable: React.FC<Props> = ({ data, loading, onRowClick, areaData }) => {
+  const [filters, setFilters] = useState<DeviceTableFilter[]>([]);
+
+  const validAreas: string[] = Object.entries(areaData).filter(([, trails]) => trails.length > 0).map(([name]) => name);
+
+  const filteredData = data.filter((row) => {
+    return filters.every((filter) => {
+      let value;
+      switch(filter.column) {
+        case DeviceTableFilterColumn.NAME:
+          value = row.name;
+          break;
+        case DeviceTableFilterColumn.TRAIL:
+          value = row.trailName;
+          break;
+      }
+
+      const rowValue = String(value).toLowerCase();
+      const filterValue = filter.value.toLowerCase();
+
+      switch (filter.type) {
+        case DeviceTableFilterType.CONTAINS:
+          return rowValue.includes(filterValue);
+        case DeviceTableFilterType.IS_EQUAL_TO:
+          return rowValue === filterValue;
+        case DeviceTableFilterType.STARTS_WITH:
+          return rowValue.startsWith(filterValue);
+        case DeviceTableFilterType.ENDS_WITH:
+          return rowValue.endsWith(filterValue);
+        case DeviceTableFilterType.ASSOCIATED:
+          return row.trailName !== null;
+        case DeviceTableFilterType.UNASSOCIATED:
+          return row.trailName === null;
+        case DeviceTableFilterType.IN_AREA:
+          return areaData[filter.value].includes(row.trailName ?? "");
+        default:
+          return true;
+      }
+    });
+  });
+
   return (
     <div className="bg-gray-50 shadow-md" data-testid="device-status-table">
       <Desktop>
         <DataTable
-          columns={columns}
-          data={data}
+          columns={getColumns(filters, setFilters, validAreas)}
+          data={filteredData}
           progressPending={loading}
           pagination={true}
           striped
@@ -234,6 +316,7 @@ const DeviceDataTable: React.FC<Props> = ({ data, loading, onRowClick }) => {
           pointerOnHover
           highlightOnHover
           onRowClicked={onRowClick}
+          persistTableHead
           noDataComponent={
             <div className="py-6 text-gray-500">
               No devices found.
@@ -243,14 +326,15 @@ const DeviceDataTable: React.FC<Props> = ({ data, loading, onRowClick }) => {
       </Desktop>
       <Mobile>
         <DataTable
-        columns={columnsMobile}
-        data={data}
+        columns={getColumnsMobile(filters, setFilters, validAreas)}
+        data={filteredData}
         progressPending={loading}
         pagination={true}
         striped
         responsive
         customStyles={customStylesMobile}
         onRowClicked={onRowClick}
+        persistTableHead
         noDataComponent={
           <div className="py-6 text-gray-500">
             No devices found.

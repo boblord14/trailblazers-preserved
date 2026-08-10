@@ -16,12 +16,15 @@ const DeviceManagementPage = () => {
         setIsModalOpen(true);
     };
 
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
     const [devices, setDevices] = useState<DeviceRow[]>([]); //devices is an array of DeviceRow objects, defaults to an empty array
+    const [areaData, setAreaData] = useState<Record<string, string[]>>({});
+    const [trailData, setTrailData] = useState<{ id: number; name: string; device_id: number | null; }[]>([])
     
-    const { getDeviceMetadata, getTrailLogs, getTrailMetadata } = TrailData();
+    const { getDeviceMetadata, getTrailLogs, getTrailMetadata, getAreaMetadata } = TrailData();
     
     const loadDevices = async () => {
+        if (loading) return;
         try {
             setLoading(true); //Sets loading animation in element
 
@@ -36,20 +39,39 @@ const DeviceManagementPage = () => {
             const metadata = await metadataResponse.json; //An array of device data; each element in the array is a collection of data representing a device
             console.log("Devices:", metadata);
 
+            const deviceTrailMap: Record<number, number> = {};
+            metadata.forEach((device: any) => {
+                if (device.current_trail_id)
+                    deviceTrailMap[device.current_trail_id] = device.id;
+            })
             
             const trailMetadataResponse = await getTrailMetadata();
 
-            let trails:{ id: number; name: string }[] = [];
+            let trails:{ id: number; name: string; device_id: number | null; }[] = [];
             const getTrailName = (trailId: number) => {
                 const trail = trails.find(t => t.id === trailId);
                 return trail ? trail.name : `Trail ${trailId}`;
                 };
             if (trailMetadataResponse.success) {
                 const trailData = await trailMetadataResponse.json;
-                trails = trailData;
+                trails = trailData.map((trail: any) => {return {
+                                ...trail,
+                                device_id: deviceTrailMap[trail.id] ? deviceTrailMap[trail.id] : null}
+                            });
+                setTrailData(trails);
             }
             
             const trailIds = metadata.map((d: any) => d.id);
+
+            const areaMetadataResponse = await getAreaMetadata();
+            if (areaMetadataResponse.success) {
+                const areaData = await areaMetadataResponse.json;
+                const areaRecord: Record<string, string[]> = {}
+                areaData.forEach((area: any) => {
+                    areaRecord[area.name] = area.trail_ids.map((id: number) => {return getTrailName(id);});
+                })
+                setAreaData(areaRecord);
+            }
 
             const today = moment().tz("America/New_York").startOf("day").subtract(1, "second").toDate();
             const oneWeekAgo = moment().tz("America/New_York").startOf("day").subtract(7, "days").toDate();
@@ -106,7 +128,7 @@ const DeviceManagementPage = () => {
         } catch (error) {
             console.error("Error loading devices:", error);
         } finally {
-        setLoading(false);
+            setLoading(false);
         }
     };
 
@@ -120,15 +142,10 @@ const DeviceManagementPage = () => {
             <div className="w-full bg-button-secondary flex justify-between items-center">
                     <div className="font-semibold text-2xl p-2 ml-2 text-left"> Device Management </div>
             </div>
-                {loading ? (
-                    <div>Loading...</div>
-                ) : devices.length === 0 ? (
-                    <div>No devices found</div>
-                ) : (
-                    <div className="m-4 mb-0 relative">
-                        <DeviceDataTable data={devices} loading={false} onRowClick={handleRowClick} />
+                <div className="m-4 mb-0 relative pb-44 lg:pb-0">
+                    <DeviceDataTable data={devices} loading={loading} onRowClick={handleRowClick} areaData={areaData}/>
+                    <div className="lg:absolute bottom-30 lg:bottom-2 mt-3 left-2 right-2 flex flex-wrap justify-between lg:justify-start gap-2">
                         <Button
-                        className="absolute bottom-30 left-2"
                             variant="primary"
                             onClick={() => {
                                 setSelectedDevice(null);
@@ -137,14 +154,22 @@ const DeviceManagementPage = () => {
                         >
                             Create Device
                         </Button>
-                        <div className="p-22"></div>
+                        <Button
+                            variant="primary"
+                            onClick={() => {
+                                loadDevices();
+                            }}
+                        >
+                            Refresh Devices
+                        </Button>
                     </div>
-                )}
+                </div>
             <DeviceModal
                 isOpen={isModalOpen}
                 deviceId={selectedDevice?.id ?? 0}
                 onClose={() => setIsModalOpen(false)}
                 onUpdate={loadDevices}
+                trailData={trailData}
             />
         </div>
     );

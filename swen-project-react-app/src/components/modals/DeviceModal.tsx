@@ -3,7 +3,7 @@ import { TrailData } from '../../api';
 import './Modal.css';
 import { Button } from '../templates/button';
 import DeviceLogTable from "../tables/DeviceLogTable";
-import { EllipsisVertical, LoaderCircle } from "lucide-react"
+import { EllipsisVertical, LoaderCircle, RotateCcw } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, DropdownMenuItem } from "../templates/dropdown-menu"
 import { DeviceLogType } from '@/lib/apiTypes';
 
@@ -39,6 +39,7 @@ interface DeviceLog {
 interface Trail {
   id: number;
   name: string;
+  device_id: number | null;
 }
 
 enum DeviceAction {
@@ -80,7 +81,7 @@ function ActionsDropdown({currentAction, device, setCurrentAction}: ActionsDropd
       <div className="flex gap-2 text-xl items-center">
       <DropdownMenu>
           <DropdownMenuTrigger asChild>
-              <Button className="bg-white " size="icon" id="user-icon-button">
+              <Button className="bg-white hover:bg-gray-200" size="icon" id="user-icon-button">
                   <EllipsisVertical />
               </Button>
           </DropdownMenuTrigger>
@@ -113,12 +114,12 @@ interface DeviceModalProps {
   onClose: () => void;
   onUpdate: () => void;
   deviceId: number;
+  trailData: Trail[];
 }
 
-const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, deviceId }) => {
+const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, deviceId, trailData }) => {
   const [device, setDevice] = useState<Device | null>(null);
   const [deviceLogs, setDeviceLogs] = useState<DeviceLog[]>([]);
-  const [trails, setTrails] = useState<Trail[]>([]);
   const [currentAction, setCurrentAction] = useState<DeviceAction  | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -156,15 +157,14 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
 
   const loadData = async () => {
     try {
-      if (deviceId !== 0) { 
-        const [deviceResponse, deviceLogResponse, trailsResponse] = await Promise.all([
+      if (deviceId !== 0) {
+        const [deviceResponse, deviceLogResponse] = await Promise.all([
           getDeviceMetadata([deviceId]), getDeviceLogs([deviceId], 5), getTrailMetadata()
         ])
 
-        if (deviceResponse.success && deviceLogResponse.success && trailsResponse.success) {
+        if (deviceResponse.success && deviceLogResponse.success) {
           const deviceData: Device[] = await deviceResponse.json;
           const deviceLogData: DeviceLog[] = await deviceLogResponse.json;
-          const trailsData = await trailsResponse.json;
 
           if (deviceData.length) {
             setDevice(deviceData.length ? deviceData[0] : null);
@@ -192,7 +192,6 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
                 log_type: Object.values(DeviceLogType).includes(log.log_type as DeviceLogType) ? log.log_type : DeviceLogType.Unknown,
             };
           }));
-          setTrails(trailsData);
         } else {
           setCurrentAction(null);
           setError("Error loading data");
@@ -207,6 +206,30 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
       setLoading(false);
     }
   };
+
+  const reloadDeviceLogs = async () => {
+    setLoading(true);
+    try {
+      if (deviceId !== 0) {
+        const deviceLogResponse = await getDeviceLogs([deviceId], 5)
+
+        if (deviceLogResponse.success) {
+          const deviceLogData: DeviceLog[] = await deviceLogResponse.json;
+
+          setDeviceLogs(deviceLogData.map(log => {
+            return {
+                ...log,
+                log_type: Object.values(DeviceLogType).includes(log.log_type as DeviceLogType) ? log.log_type : DeviceLogType.Unknown,
+            };
+          }));
+        }
+      }
+    } catch (err) {
+      console.error('Error loading data:', err);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   const handleDelete = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -440,7 +463,7 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
   };
 
   const getTrailName = (trailId: number) => {
-    const trail = trails.find(t => t.id === trailId);
+    const trail = trailData.find(t => t.id === trailId);
     return trail ? trail.name : `Trail ${trailId}`;
   };
 
@@ -458,145 +481,152 @@ const DeviceModal: React.FC<DeviceModalProps> = ({ isOpen, onClose, onUpdate, de
             </div>
           <button className="modal-close" onClick={onClose} data-testid="modal-close">×</button>
         </div>
-        <form onSubmit={handleSubmit}>
+        <form className="max-h-70 lg:max-h-100" onSubmit={handleSubmit}>
           <div className="modal-body min-h-50 relative">
-            {currentAction === DeviceAction.CREATE_DEVICE && (
-              <div className="flex flex-col items-center">
-                <div className="form-group w-7/8 lg:w-150">
-                  <label htmlFor="device-name">Device Name: <span style={{ color: 'red' }}>*</span></label>
-                  <input
-                    id="device-name"
-                    type="text"
-                    value={deviceName}
-                    onChange={(e) => setDeviceName(e.target.value)}
-                    required
-                    placeholder="Enter device name"
-                    autoComplete="off"
-                  />
+            {!loading && (<>
+              {currentAction === DeviceAction.CREATE_DEVICE && (
+                <div className="flex flex-col items-center">
+                  <div className="form-group w-7/8 lg:w-150">
+                    <label htmlFor="device-name">Device Name: <span style={{ color: 'red' }}>*</span></label>
+                    <input
+                      id="device-name"
+                      type="text"
+                      value={deviceName}
+                      onChange={(e) => setDeviceName(e.target.value)}
+                      required
+                      placeholder="Enter device name"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="form-group w-7/8 lg:w-150">
+                    <label htmlFor="device-serial">Device Serial: <span style={{ color: 'red' }}>*</span></label>
+                    <input
+                      id="device-serial"
+                      type="text"
+                      value={deviceSerial}
+                      onChange={(e) => setDeviceSerial(e.target.value)}
+                      required
+                      placeholder="Enter device serial"
+                      autoComplete="off"
+                    />
+                  </div>
                 </div>
-                <div className="form-group w-7/8 lg:w-150">
-                  <label htmlFor="device-serial">Device Serial: <span style={{ color: 'red' }}>*</span></label>
-                  <input
-                    id="device-serial"
-                    type="text"
-                    value={deviceSerial}
-                    onChange={(e) => setDeviceSerial(e.target.value)}
-                    required
-                    placeholder="Enter device serial"
-                    autoComplete="off"
-                  />
+              )}
+              {currentAction === DeviceAction.SETUP_DEVICE && (
+                <div className="flex flex-col items-center">
+                  <span className="font-bold text-xl mb-5">Please perform device setup process to associate this device.</span>
+                  <div className="form-group w-7/8 lg:w-150">
+                    <label htmlFor="device-name">Device Name:</label>
+                    <input
+                      id="device-name"
+                      type="text"
+                      value={deviceName}
+                      onChange={(e) => setDeviceName(e.target.value)}
+                      placeholder="Enter device name"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="form-group w-7/8 lg:w-150">
+                    <label htmlFor="device-serial">Device Serial:</label>
+                    <input
+                      id="device-serial"
+                      type="text"
+                      value={deviceSerial}
+                      onChange={(e) => setDeviceSerial(e.target.value)}
+                      placeholder="Enter device serial"
+                      autoComplete="off"
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
-            {currentAction === DeviceAction.SETUP_DEVICE && (
-              <div className="flex flex-col items-center">
-                <span className="font-bold text-xl mb-5">Please perform device setup process to associate this device.</span>
-                <div className="form-group w-7/8 lg:w-150">
-                  <label htmlFor="device-name">Device Name:</label>
-                  <input
-                    id="device-name"
-                    type="text"
-                    value={deviceName}
-                    onChange={(e) => setDeviceName(e.target.value)}
-                    placeholder="Enter device name"
-                    autoComplete="off"
-                  />
+              )}
+              {currentAction === DeviceAction.VIEW_LOGS && (
+                <div className="w-full flex flex-col justify-center">
+                  <div className="flex justify-between w-full">
+                    <ActionsDropdown currentAction={DeviceAction.VIEW_LOGS} device={device} setCurrentAction={setCurrentAction}/>
+                    <Button className="bg-white hover:bg-gray-200" size="icon" id="user-icon-button" onClick={reloadDeviceLogs}>
+                        <RotateCcw/>
+                    </Button>
+                  </div>
+                  <DeviceLogTable data={deviceLogs} loading={loading}/>
                 </div>
-                <div className="form-group w-7/8 lg:w-150">
-                  <label htmlFor="device-serial">Device Serial:</label>
-                  <input
-                    id="device-serial"
-                    type="text"
-                    value={deviceSerial}
-                    onChange={(e) => setDeviceSerial(e.target.value)}
-                    placeholder="Enter device serial"
-                    autoComplete="off"
-                  />
+              )}
+              {currentAction === DeviceAction.ASSOCIATE_TRAIL && (
+                <div className="w-full flex flex-col justify-center">
+                  <ActionsDropdown currentAction={DeviceAction.ASSOCIATE_TRAIL} device={device} setCurrentAction={setCurrentAction}/>
+                  <div className="form-group w-7/8 lg:w-150 m-auto">
+                    <label htmlFor="trail-select">Select Trail:</label>
+                    <select
+                      id="trail-select"
+                      value={selectedTrailId}
+                      onChange={(e) => setSelectedTrailId(Number(e.target.value))}
+                      required
+                    >
+                      <option value={0}>No Trail</option>
+                      {trailData.map((trail) => (
+                        <option key={trail.id} value={trail.id}>
+                          {trail.name} (ID: {trail.id}) {trail.device_id ? `(Current Device: ${trail.device_id})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              </div>
-            )}
-            {currentAction === DeviceAction.VIEW_LOGS && (
-              <div className="w-full flex flex-col justify-center">
-                <ActionsDropdown currentAction={DeviceAction.VIEW_LOGS} device={device} setCurrentAction={setCurrentAction}/>
-                <DeviceLogTable data={deviceLogs} loading={loading}/>
-              </div>
-            )}
-            {currentAction === DeviceAction.ASSOCIATE_TRAIL && (
-              <div className="w-full flex flex-col justify-center">
-                <ActionsDropdown currentAction={DeviceAction.ASSOCIATE_TRAIL} device={device} setCurrentAction={setCurrentAction}/>
-                <div className="form-group w-7/8 lg:w-150 m-auto">
-                  <label htmlFor="trail-select">Select Trail:</label>
-                  <select
-                    id="trail-select"
-                    value={selectedTrailId}
-                    onChange={(e) => setSelectedTrailId(Number(e.target.value))}
-                    required
-                  >
-                    <option value={0}>No Trail</option>
-                    {trails.map((trail) => (
-                      <option key={trail.id} value={trail.id}>
-                        {trail.name} (ID: {trail.id})
-                      </option>
-                    ))}
-                  </select>
+              )}
+              {currentAction === DeviceAction.INSTALL_DEVICE && (
+                <div className="w-full flex flex-col justify-center">
+                  <ActionsDropdown currentAction={DeviceAction.INSTALL_DEVICE} device={device} setCurrentAction={setCurrentAction}/>
+                  <div className="form-group w-150 m-auto">
+                    <span className="font-bold text-xl mb-5">Mark this device as installed to begin collecting data.</span>
+                  </div>
                 </div>
-              </div>
-            )}
-            {currentAction === DeviceAction.INSTALL_DEVICE && (
-              <div className="w-full flex flex-col justify-center">
-                <ActionsDropdown currentAction={DeviceAction.INSTALL_DEVICE} device={device} setCurrentAction={setCurrentAction}/>
-                <div className="form-group w-150 m-auto">
-                  <span className="font-bold text-xl mb-5">Mark this device as installed to begin collecting data.</span>
+              )}
+              {currentAction === DeviceAction.EDIT_INFORMATION && (
+                <div className="w-full flex flex-col justify-center">
+                  <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
+                  <div className="form-group w-7/8 lg:w-150 m-auto">
+                    <label htmlFor="notes">Notes (optional):</label>
+                    <textarea
+                      id="notes"
+                      rows={3}
+                      maxLength={150}
+                      style={{resize: "none"}}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Enter notes"
+                      autoComplete="off"
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
-            {currentAction === DeviceAction.EDIT_INFORMATION && (
-              <div className="w-full flex flex-col justify-center">
-                <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
-                <div className="form-group w-7/8 lg:w-150 m-auto">
-                  <label htmlFor="notes">Notes (optional):</label>
-                  <textarea
-                    id="notes"
-                    rows={3}
-                    maxLength={150}
-                    style={{resize: "none"}}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Enter notes"
-                    autoComplete="off"
-                  />
+              )}
+              {currentAction === DeviceAction.ARCHIVE_DEVICE && (
+                <div className="w-full flex flex-col justify-center">
+                  <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
+                  <span className="font-bold text-xl mb-5">Are you sure you want to archive this device?</span>
+                  {device && device.current_trail_id && (<span className="text-lg mb-5">This will remove the association with the current trail.</span>)}
+                  <span className="text-lg mb-5">The device will no longer be able to upload data.</span>
                 </div>
-              </div>
-            )}
-            {currentAction === DeviceAction.ARCHIVE_DEVICE && (
-              <div className="w-full flex flex-col justify-center">
-                <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
-                <span className="font-bold text-xl mb-5">Are you sure you want to archive this device?</span>
-                {device && device.current_trail_id && (<span className="text-lg mb-5">This will remove the association with the current trail.</span>)}
-                <span className="text-lg mb-5">The device will no longer be able to upload data.</span>
-              </div>
-            )}
-            {currentAction === DeviceAction.BLOCK_DEVICE && (
-              <div className="w-full flex flex-col justify-center">
-                <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
-                <span className="font-bold text-xl mb-5">Are you sure you want to block this device?</span>
-                {device && device.current_trail_id && (<span className="text-lg mb-5">This will remove the association with the current trail.</span>)}
-                <span className="text-lg mb-5">The device will no longer be able to upload data.</span>
-                <span className="text-red-500 text-lg mb-5">Only block this device if you have lost access to the device.</span>
-              </div>
-            )}
-            {currentAction === DeviceAction.UNARCHIVE_DEVICE && (
-              <div className="w-full flex flex-col justify-center">
-                <span className="font-bold text-xl mb-5">This device is currently archived.</span>
-                <span className="text-lg mb-5">Unarchive this device to perform device actions.</span>
-              </div>
-            )}
-            {currentAction === DeviceAction.UNBLOCK_DEVICE && (
-              <div className="w-full flex flex-col justify-center">
-                <span className="font-bold text-xl mb-5">This device is currently blocked.</span>
-                <span className="text-lg mb-5">Unblock this device to perform device actions.</span>
-              </div>
-            )}
+              )}
+              {currentAction === DeviceAction.BLOCK_DEVICE && (
+                <div className="w-full flex flex-col justify-center">
+                  <ActionsDropdown currentAction={DeviceAction.EDIT_INFORMATION} device={device} setCurrentAction={setCurrentAction}/>
+                  <span className="font-bold text-xl mb-5">Are you sure you want to block this device?</span>
+                  {device && device.current_trail_id && (<span className="text-lg mb-5">This will remove the association with the current trail.</span>)}
+                  <span className="text-lg mb-5">The device will no longer be able to upload data.</span>
+                  <span className="text-red-500 text-lg mb-5">Only block this device if you have lost access to the device.</span>
+                </div>
+              )}
+              {currentAction === DeviceAction.UNARCHIVE_DEVICE && (
+                <div className="w-full flex flex-col justify-center">
+                  <span className="font-bold text-xl mb-5">This device is currently archived.</span>
+                  <span className="text-lg mb-5">Unarchive this device to perform device actions.</span>
+                </div>
+              )}
+              {currentAction === DeviceAction.UNBLOCK_DEVICE && (
+                <div className="w-full flex flex-col justify-center">
+                  <span className="font-bold text-xl mb-5">This device is currently blocked.</span>
+                  <span className="text-lg mb-5">Unblock this device to perform device actions.</span>
+                </div>
+              )}
+            </>)}
 
             {loading && (
               <LoaderCircle

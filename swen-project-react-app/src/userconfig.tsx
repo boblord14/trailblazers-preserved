@@ -36,10 +36,10 @@ type DeviceType = {
   }
 
 const Privileges = () => {
-    const [users, setUsers] = useState<string[]>([]);
     const [userListData, setUserListData] = useState<Array<User>>([]);
     const [selectedUser, setSelectedUser] = useState<Array<User>>([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [loading, setLoading] = useState(true);
 
     const { getUsers } = TrailData();
 
@@ -68,8 +68,6 @@ const Privileges = () => {
                     return;
                 }
 
-                setUsers(data.filter((user) => stringToEnum[user.role] < currentRole).map((user) => user.username));
-
                 const filteredUsers = data.filter((user) => stringToEnum[user.role] < currentRole).map((user) => ({
                         user_id: user.user_id,
                         username: user.username,
@@ -90,10 +88,11 @@ const Privileges = () => {
                         setSelectedUser([newSelectedUser]);
                     }
                 }
-                
             }
         } catch (error) {
             console.error("Error loading users:", error);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -114,13 +113,9 @@ const Privileges = () => {
 
             {/* Render users */}
             <div className="lg:p-4 p-2">
-                {users.length === 0 ? (
-                    <div>Loading...</div>
-                ) : (
-                    <div className="pt-4 lg:m-4">
-                        <UserDataTable data={userListData} onRefresh={loadUsers} onRowClick={handleRowClick} />
-                    </div>
-                )}
+                <div className="pt-4 lg:m-4">
+                    <UserDataTable data={userListData} loading={loading} onRefresh={loadUsers} onRowClick={handleRowClick} />
+                </div>
             </div>
             {isModalOpen && <Mobile>
                 <AccountDataTable data={selectedUser} onClose={handleModalClose} onRefresh={loadUsers}/>
