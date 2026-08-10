@@ -339,3 +339,7 @@ resource "aws_api_gateway_deployment" "device_api_deployment" {
     aws_api_gateway_integration_response.device_api_options_integration_responses
   ]
 }
+
+output "device_api_domain_name" {
+  value = local.enable_mtls_domain ? aws_api_gateway_domain_name.device_api_domain[0].regional_domain_name : null
+}

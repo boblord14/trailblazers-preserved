@@ -32,7 +32,7 @@ locals {
   use_domain = !local.local_run && !local.test_run
   domain = "trailcount.io"
   cloudfront_sub_domain = "${var.deploy_env}"
-  api_sub_domain = "public-api-${var.deploy_env}"
+  public_api_sub_domain = "public-api-${var.deploy_env}"
   registration_api_sub_domain = "registration-api-${var.deploy_env}"
   device_api_sub_domain = "device-api-${var.deploy_env}"
   verification_email = local.local_run ? var.local_user_email : "TrailCount@auth.${local.domain}"

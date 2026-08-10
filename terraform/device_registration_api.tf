@@ -272,3 +272,7 @@ resource "aws_api_gateway_deployment" "device_registration_api_deployment" {
     aws_api_gateway_integration_response.device_registration_api_options_integration_responses
   ]
 }
+
+output "registration_api_domain_name" {
+  value = local.use_domain ? aws_api_gateway_domain_name.device_registration_api_domain[0].regional_domain_name : null
+}
