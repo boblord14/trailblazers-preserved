@@ -19,6 +19,12 @@ import { useDate, DatePreset } from "@/DateContext.tsx"
 import { DatePickerWithRange } from "./components/templates/daterangepicker.tsx";
 import { DateRange } from "node_modules/react-day-picker/dist/esm/types/shared";
 
+/**
+ * Scrolling on the map on mobile is finicky. 
+ * It sometimes scrolls the page or doesn't allow you to scroll horizontally on the map.
+ * Zooming sometimes zooms on the map and sometimes on the page itself.
+ */
+
 const LandingPage = () => {
 
     const navigate = useNavigate();
