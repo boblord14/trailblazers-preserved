@@ -24,7 +24,7 @@ function Bottombar() {
     const { username, currentRole } = useAuth();
     return (
         <Mobile>
-            <nav className="fixed bottom-0 w-full bg-white shadow-md z-50 mb-20px z-[1000]" id="navbar">
+            <nav className="fixed bottom-0 h-24 w-full bg-white shadow-md z-50 z-[1000]" id="navbar">
                 <div className="bottom-0 h-24 bg-navbar text-white flex items-center justify-between">
                     <div className="flex items-center justify-center gap-4 w-full">  
                         <Link className="color-blue w-3/16 max-w-24" to="/home">
