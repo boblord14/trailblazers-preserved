@@ -57,10 +57,14 @@ def test_same_association(monkeypatch):
 
     called = False
 
+    def mock_put_item(**kwargs):
+        nonlocal called
+        called = True
+
     monkeypatch.setattr(
         module.device_trail_table,
         "put_item",
-        lambda **kwargs: globals().update(called=True)
+        mock_put_item
     )
 
     response = module.update_device_trail_association(
@@ -69,6 +73,7 @@ def test_same_association(monkeypatch):
     )
 
     assert response["statusCode"] == 200
+    assert called is False
 
 def test_change_trail(monkeypatch):
     module = load_module()
