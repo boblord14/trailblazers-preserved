@@ -103,7 +103,7 @@ jobs:
       - name: Install Python Requirements
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r tests/requirements.txt
+          python -m pip install -r testing/requirements.txt
           python -m pip install --no-compile --no-binary :all: -r lambdas/lambda_authorizer/requirements.txt -t lambdas/layers/auth_reqs/python
           mkdir -p lambdas/layers/helper/python/helper
           cp lambdas/helper/helper_functions.py lambdas/layers/helper/python/helper
@@ -115,8 +115,8 @@ jobs:
           cp -r lambdas/* terraform/lambdas/
           mkdir -p terraform/swen-project-react-app
           cp -r swen-project-react-app/* terraform/swen-project-react-app/
-          mkdir -p terraform/tests
-          cp -r tests/* terraform/tests/
+          mkdir -p terraform/testing
+          cp -r testing/* terraform/testing/
           mkdir -p terraform/sample_data
           cp -r sample_data/* terraform/sample_data/
 
@@ -215,7 +215,7 @@ jobs:
       - name: Install Dependiencies And Test
         run: |
           python sample_data/load_test_data.py --env ${{ env.TF_VAR_deploy_env }}
-          python tests/setup_env.py --env ${{ env.TF_VAR_deploy_env }} --password testPassword123!
+          python testing/setup_env.py --env ${{ env.TF_VAR_deploy_env }} --password testPassword123!
 
       - name: Run UI Tests
         run: pytest -s testing/ui_tests -m UI --doctest-modules --junitxml=junit/test-results-ui.xml --cov=com --cov-report=xml --cov-report=html
@@ -223,10 +223,6 @@ jobs:
 
       - name: Run API Tests
         run: pytest -s testing/api_tests -m API --doctest-modules --junitxml=junit/test-results-api.xml --cov=com --cov-report=xml --cov-report=html
-        if: ${{ always() && steps.react-upload.outcome == 'success' }}
-
-      - name: Run Lambda Tests
-        run: pytest -s testing/lambda_tests --doctest-modules --junitxml=junit/test-results-lambda.xml --cov=com --cov-report=xml --cov-report=html
         if: ${{ always() && steps.react-upload.outcome == 'success' }}
 
       - name: Upload Test Results
@@ -240,7 +236,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
             name: error-screenshots
-            path: tests/ui_tests/errors/*.png
+            path: testing/ui_tests/errors/*.png
             if-no-files-found: ignore
         if: ${{ always() && steps.react-upload.outcome == 'success' }}
 
@@ -275,7 +271,7 @@ jobs:
             const fs = require('fs');
             const xml2js = require('xml2js');
 
-            const files = ['junit/test-results-ui.xml', 'junit/test-results-api.xml', 'junit/test-results-lambda.xml'];
+            const files = ['junit/test-results-ui.xml', 'junit/test-results-api.xml'];
 
             let total = 0;
             let failed = 0;
@@ -371,3 +367,112 @@ jobs:
         id: apply-two
         with:
           run: ${{ steps.apply-run-two.outputs.run_id }}
+
+  lambda-tests:
+    name: Lambda Testing
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install Python Requirements
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r testing/requirements.txt
+          python -m pip install --no-compile --no-binary :all: -r lambdas/lambda_authorizer/requirements.txt -t lambdas/layers/auth_reqs/python
+          mkdir -p lambdas/layers/helper/python/helper
+          cp lambdas/helper/helper_functions.py lambdas/layers/helper/python/helper
+          python -m pip install --no-compile --only-binary=:all: --implementation cp --platform manylinux2014_x86_64 --python-version 3.12 -r lambdas/helper/requirements.txt -t lambdas/layers/helper/python 
+
+      - name: Run Lambda Tests
+        run: pytest -s testing/lambda_tests --doctest-modules --junitxml=junit/test-results-lambda.xml --cov=com --cov-report=xml --cov-report=html
+
+      - name: Upload Test Results
+        uses: actions/upload-artifact@v7
+        with:
+            name: pytest-results
+            path: junit/test-results-*.xml
+
+      - name: Install dependencies for GitHub Script
+        run: npm install xml2js
+
+      - name: Delete PR Comment
+        uses: actions/github-script@v6
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            // Retrieve existing bot comments for the PR
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const botComment = comments.find(comment => {
+              return comment.user.type === 'Bot' && comment.body.includes('Lambda Testing Output')
+            });
+            // Delete previous comment so PR timeline makes sense
+            if (botComment) {
+              github.rest.issues.deleteComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: botComment.id,
+              });
+            }
+        if: ${{ always() }}
+
+      - name: Create PR Comment
+        uses: actions/github-script@v6
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const xml2js = require('xml2js');
+
+            const files = ['junit/test-results-lambda.xml'];
+
+            let total = 0;
+            let failed = 0;
+            let errored = 0;
+            let skipped = 0;
+            let time = 0;
+
+            for (const file of files) {
+              const xmlData = fs.readFileSync(file, 'utf-8');
+              const result = await xml2js.parseStringPromise(xmlData);
+
+              const testsuite = result.testsuites.testsuite[0];
+
+              if (!testsuite || !testsuite.$) {
+                throw new Error("Could not find testsuite");
+              }
+
+              total += parseInt(testsuite.$.tests || 0);
+              failed += parseInt(testsuite.$.failures || 0);
+              errored += parseInt(testsuite.$.errors || 0);
+              skipped += parseInt(testsuite.$.skipped || 0);
+              time += parseFloat(testsuite.$.time || 0);
+            }
+            const passed = total - failed - errored - skipped;
+
+            const output = `#### Lambda Testing Output
+            \`\`\`
+            ${passed} passed, ${failed} failed, ${errored} errored, ${skipped} skipped, in ${time}s
+            \`\`\`
+            [Test Results](https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})
+            `;
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: output
+            });

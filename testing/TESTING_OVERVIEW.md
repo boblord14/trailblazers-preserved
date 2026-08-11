@@ -23,7 +23,7 @@ The tests require specific references to the resources that need to be tested. G
 In the event this doesn't reflect what you want, there is also a [setup_env.py](setup_env.py) file that when run will create a [.env](.env). It takes a *--env* parameter which should be *local* for a local run, or *tst* if hooked up to the sponsor's account. To look more at linking your local aws credentials to the sponsor account look at [README.md](../README.md). To run [setup_env.py](setup_env.py) run the following command from the `root` directory:
 
 ```bash
-python tests/setup_env.py --env <ENV_PREFIX> --password <USER_PASSWORDS>
+python testing/setup_env.py --env <ENV_PREFIX> --password <USER_PASSWORDS>
 ```
 
 ## Running Tests
@@ -33,10 +33,10 @@ python tests/setup_env.py --env <ENV_PREFIX> --password <USER_PASSWORDS>
 From the `root` directory:
 
 ```bash
-pytest tests/
+pytest testing/
 ```
 
-Or from the `tests` directory:
+Or from the `testing` directory:
 
 ```bash
 pytest
@@ -47,13 +47,13 @@ pytest
 Run only UI tests:
 
 ```bash
-pytest tests/ -m UI
+pytest testing/ -m UI
 ```
 
 Exclude UI tests:
 
 ```bash
-pytest tests/ -m "not UI"
+pytest testing/ -m "not UI"
 ```
 
 ### Run Specific Test File
@@ -65,25 +65,25 @@ pytest path/to/file.py
 ### Run with Verbose Output
 
 ```bash
-pytest tests/ -v
+pytest testing/ -v
 ```
 
 ### Run with Print Statements
 
 ```bash
-pytest tests/ -s
+pytest testing/ -s
 ```
 
 ### Run with HTML Report
 
 ```bash
 pip install pytest-html
-pytest tests/ --html=test-results.html
+pytest testing/ --html=test-results.html
 ```
 
 ### Run Tests in Parallel (if needed)
 
 ```bash
 pip install pytest-xdist
-pytest tests/ -n auto
+pytest testing/ -n auto
 ```

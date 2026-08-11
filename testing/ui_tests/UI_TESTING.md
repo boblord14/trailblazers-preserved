@@ -19,7 +19,7 @@ The tests use Chrome WebDriver. You need to have:
 
 ## Configuration
 
-Configuration is automatically determined from the `tests/.env` file, more information in [TESTING_OVERVIEW](../TESTING_OVERVIEW.md.).
+Configuration is automatically determined from the `testing/.env` file, more information in [TESTING_OVERVIEW](../TESTING_OVERVIEW.md.).
 
 ## Running Tests
 
