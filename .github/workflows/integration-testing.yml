@@ -386,6 +386,7 @@ jobs:
           python-version: '3.x'
 
       - name: Install Python Requirements
+        id: install-reqs
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r testing/requirements.txt
@@ -402,9 +403,11 @@ jobs:
         with:
             name: pytest-results
             path: junit/test-results-*.xml
+        if: ${{ always() && steps.install-reqs.outcome == 'success' }}
 
       - name: Install dependencies for GitHub Script
         run: npm install xml2js
+        if: ${{ always() && steps.install-reqs.outcome == 'success' }}
 
       - name: Delete PR Comment
         uses: actions/github-script@v6
@@ -476,3 +479,4 @@ jobs:
               repo: context.repo.repo,
               body: output
             });
+        if: ${{ always() && steps.install-reqs.outcome == 'success' }}

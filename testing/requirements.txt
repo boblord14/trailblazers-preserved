@@ -12,3 +12,4 @@ requests
 moto
 joserfc
 freezegun
+jose
