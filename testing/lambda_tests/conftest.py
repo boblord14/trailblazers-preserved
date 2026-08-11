@@ -48,6 +48,7 @@ def load_test_data_module():
     return importlib.reload(module)
 
 def set_environment():
+    os.environ["DEPLOY_ENV"] = ENV
     os.environ["AWS_DEFAULT_REGION"] = AWS_REGION
     for key, value in TABLES.items():
         os.environ[key] = value
@@ -152,8 +153,26 @@ def create_tables():
         TABLES["DEVICE_TRAIL_TABLE"],
         "device_id",
         "N",
-        sort_key="date_installed",
-        sort_type="N"
+        sort_key="date_associated",
+        sort_type="N",
+        global_secondary_indexes=[
+            {
+                "IndexName": "trail-index",
+                "KeySchema": [
+                    {
+                        "AttributeName": "trail_id",
+                        "KeyType": "HASH",
+                    },
+                    {
+                        "AttributeName": "date_associated",
+                        "KeyType": "RANGE",
+                    },
+                ],
+                "Projection": {
+                    "ProjectionType": "ALL",
+                },
+            }
+        ]
     )
 
     # Registration

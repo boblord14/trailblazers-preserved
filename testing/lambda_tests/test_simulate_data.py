@@ -150,7 +150,7 @@ def test_log_log():
     # Arrange
     module = load_module()
 
-    module.log_log(1, 30, 95)
+    module.log_log(1, 30, 95, "1.0.0")
 
     # Act
     response = module.device_log_table.query(

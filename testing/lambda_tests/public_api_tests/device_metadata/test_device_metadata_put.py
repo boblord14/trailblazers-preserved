@@ -68,12 +68,13 @@ def test_same_association(monkeypatch):
     )
 
     response = module.update_device_trail_association(
-        {"body": {"device_id": "1", "trail_id": 2}},
+        {"body": {"device_id": 1, "trail_id": 2}},
         None
     )
 
-    assert response["statusCode"] == 200
+    assert response["statusCode"] == 400
     assert called is False
+    assert "This device is already installed on this trail, nothing to update" in response["body"]
 
 def test_change_trail(monkeypatch):
     module = load_module()
@@ -89,7 +90,8 @@ def test_change_trail(monkeypatch):
                     "id": 1,
                     "device_id": 1,
                     "trail_id": 1,
-                    "date_installed": 100
+                    "date_installed": 100,
+                    "date_associated": 99
                 }]
             }
 
@@ -115,7 +117,7 @@ def test_change_trail(monkeypatch):
     )
 
     response = module.update_device_trail_association(
-        {"body": {"device_id": "1", "trail_id": 2}},
+        {"body": {"device_id": 1, "trail_id": 2}},
         None
     )
 
@@ -139,6 +141,7 @@ def test_replace_device_on_trail(monkeypatch):
                 "id": 2,
                 "device_id": 99,
                 "trail_id": 5,
+                "date_associated": 122,
                 "date_installed": 123
             }]
         }
@@ -179,6 +182,7 @@ def test_remove_device_from_trail(monkeypatch):
                 "id": 1,
                 "device_id": 1,
                 "trail_id": 5,
+                "date_associated": 99,
                 "date_installed": 100
             }]
         }

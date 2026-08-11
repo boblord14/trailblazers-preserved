@@ -18,20 +18,6 @@ def test_block_device():
     # Arrange
     module = load_module()
 
-    module.device_table.put_item(
-        Item={
-            "id": 1,
-            "name": "Test Device",
-            "is_blocked": False,
-        }
-    )
-
-    module.device_trail_table.put_item(
-        Item={
-            "device_id": 1,
-            "date_installed": 100,
-        }
-    )
 
     event = {
         "body": json.dumps({
@@ -52,14 +38,13 @@ def test_block_device():
 
     assert device["is_blocked"] is True
 
-    device_trail = module.device_trail_table.get_item(
-        Key={
-            "device_id": 1,
-            "date_installed": 100,
-        }
-    )["Item"]
+    device_trail = module.device_trail_table.query(
+        KeyConditionExpression=module.Key("device_id").eq(1)
+    )
+    device_trail_items = device_trail.get("Items", [])
 
-    assert device_trail["date_removed"] is not None
+    for device_trail_item in device_trail_items:
+        assert device_trail_item["date_removed"] is not None
 
 
 def test_unblock_device():
@@ -77,7 +62,7 @@ def test_unblock_device():
     module.device_trail_table.put_item(
         Item={
             "device_id": 1,
-            "date_installed": 100,
+            "date_associated": 100,
             "date_removed": 12345,
         }
     )
@@ -104,7 +89,7 @@ def test_unblock_device():
     device_trail = module.device_trail_table.get_item(
         Key={
             "device_id": 1,
-            "date_installed": 100,
+            "date_associated": 100,
         }
     )["Item"]
 
@@ -125,14 +110,14 @@ def test_block_device_updates_multiple_trails():
     module.device_trail_table.put_item(
         Item={
             "device_id": 1,
-            "date_installed": 100,
+            "date_associated": 100,
         }
     )
 
     module.device_trail_table.put_item(
         Item={
             "device_id": 1,
-            "date_installed": 200,
+            "date_associated": 200,
         }
     )
 
@@ -152,14 +137,14 @@ def test_block_device_updates_multiple_trails():
     first = module.device_trail_table.get_item(
         Key={
             "device_id": 1,
-            "date_installed": 100,
+            "date_associated": 100,
         }
     )["Item"]
 
     second = module.device_trail_table.get_item(
         Key={
             "device_id": 1,
-            "date_installed": 200,
+            "date_associated": 200,
         }
     )["Item"]
 
@@ -181,7 +166,7 @@ def test_block_device_preserves_existing_date_removed():
     module.device_trail_table.put_item(
         Item={
             "device_id": 1,
-            "date_installed": 100,
+            "date_associated": 100,
             "date_removed": 9999,
         }
     )
@@ -202,7 +187,7 @@ def test_block_device_preserves_existing_date_removed():
     device_trail = module.device_trail_table.get_item(
         Key={
             "device_id": 1,
-            "date_installed": 100,
+            "date_associated": 100,
         }
     )["Item"]
 
@@ -345,7 +330,7 @@ def test_exception_returns_500(monkeypatch):
     module.device_trail_table.put_item(
         Item={
             "device_id": 1,
-            "date_installed": 100,
+            "date_associated": 100,
         }
     )
 

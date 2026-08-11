@@ -175,7 +175,8 @@ def create_device_trail(trail_id: int) -> int:
         "id": new_device_trail_id,
         "device_id": new_device_id,
         "trail_id": trail_id,
-        "notes": "device_trail auto created by simulate_data"
+        "notes": "device_trail auto created by simulate_data",
+        "date_associated": int(datetime.now().timestamp())
     })
     return new_device_trail_id, new_device_id
 
