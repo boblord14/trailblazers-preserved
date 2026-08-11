@@ -12,4 +12,4 @@ requests
 moto
 joserfc
 freezegun
-jose
+python-jose

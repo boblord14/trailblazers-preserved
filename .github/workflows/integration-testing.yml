@@ -431,13 +431,10 @@ jobs:
                 comment_id: botComment.id,
               });
             }
-        if: ${{ always() }}
 
-      - name: Create PR Comment
-        uses: actions/github-script@v6
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
+            if ('${{ steps.install-reqs.outcome }}' !== 'success')
+              return;
+
             const fs = require('fs');
             const xml2js = require('xml2js');
 
@@ -479,4 +476,4 @@ jobs:
               repo: context.repo.repo,
               body: output
             });
-        if: ${{ always() && steps.install-reqs.outcome == 'success' }}
+        if: ${{ always() }}
