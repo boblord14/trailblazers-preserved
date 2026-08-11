@@ -1,7 +1,8 @@
-from testing.lambda_tests.test_data import DAY_LOG_DATA, DEVICE_TRAIL_DATA, MONTH_LOG_DATA
+from testing.lambda_tests.test_data import DAY_LOG_DATA, MONTH_LOG_DATA
 import importlib
 import json
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 def load_module():
     """
@@ -52,8 +53,8 @@ def test_get_partial_trail():
     #Arrange
     module = load_module()
 
-    start = datetime.fromisoformat("2026-01-10T00:00:00")
-    end = datetime.fromisoformat("2026-03-15T00:00:00")
+    start = datetime(2026,1,10,0,0,0,0,ZoneInfo("America/New_York"))
+    end = datetime(2026,3,15,0,0,0,0,ZoneInfo("America/New_York"))
 
     event = {
         "queryStringParameters": {
@@ -75,9 +76,9 @@ def test_get_partial_trail():
     body = json.loads(response["body"])
     body.sort(key=lambda x: x["start"]) #put the returned data in chronological order
 
-    jan_end = datetime(2026, 2, 1).timestamp()
+    jan_end = datetime(2026, 2, 1, tzinfo=ZoneInfo("America/New_York")).timestamp()
     feb_start = jan_end
-    feb_end = datetime(2026, 3, 1).timestamp()
+    feb_end = datetime(2026, 3, 1, tzinfo=ZoneInfo("America/New_York")).timestamp()
     mar_start = feb_end
 
 
@@ -198,8 +199,8 @@ def test_time_range_filter():
     # Arrange
     module = load_module()
 
-    start_time = "2026-01-01T00:00:00"
-    end_time = "2026-01-02T00:00:00"
+    start_time = "2026-01-01T00:00:00-05:00"
+    end_time = "2026-01-02T00:00:00-05:00"
 
     event = {
         "queryStringParameters": {
