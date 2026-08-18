@@ -7,10 +7,15 @@ locals {
   local_run = var.deploy_env == "local"
   test_run = startswith(var.deploy_env, "test")
   prod_run = var.deploy_env == "prod"
-  react_app_directory = local.local_run ? "../swen-project-react-app" : "./swen-project-react-app"
-  lambda_code_directory = local.local_run ? "../lambdas" : "./lambdas"
-  test_directory = local.local_run ? "../tests" : "./tests"
-  sample_data_directory = local.local_run ? "../sample_data" : "./sample_data"
+  # These were conditional on local_run because HCP Terraform Cloud uploads only
+  # the terraform/ directory, so CI had to copy lambdas/, the react app and
+  # sample_data/ into it first. With state in S3 and Terraform running against a
+  # full checkout, the repo's real layout works everywhere and the copy step is
+  # gone.
+  react_app_directory = "../swen-project-react-app"
+  lambda_code_directory = "../lambdas"
+  test_directory = "../tests"
+  sample_data_directory = "../sample_data"
 }
 
 variable "user_passwords" {

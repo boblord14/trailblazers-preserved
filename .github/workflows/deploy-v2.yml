@@ -1,0 +1,137 @@
+name: Deploy V2
+
+# TrailCount-owned replacement for the student pipeline.
+#
+# What changed from the Trailblazers workflows this replaces:
+#   - State is in S3 (tc-tfstate-650244845886), not the "Trailblazers" HCP
+#     Terraform Cloud organisation, so terraform runs here rather than remotely.
+#   - AWS auth is OIDC into tc-v2-github-actions-deploy, not a long-lived
+#     access key held in repo secrets.
+#   - No "Setup Terraform Folder" copy step: Terraform reads ../lambdas and
+#     ../swen-project-react-app directly from the checkout.
+#   - Bucket and distribution ids come from `terraform output`, not from
+#     curl-ing the Terraform Cloud state API with an org token.
+#
+# Manual dispatch only, on purpose. The student version applied on every push
+# to main; this one never runs unless you ask it to.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment (must match a terraform/<name>.tfvars file)'
+        required: true
+        type: choice
+        default: testv2
+        options:
+          - testv2
+      mode:
+        description: 'plan = show changes only. apply = make them.'
+        required: true
+        type: choice
+        default: plan
+        options:
+          - plan
+          - apply
+
+permissions:
+  id-token: write     # OIDC token exchange with AWS
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  TF_IN_AUTOMATION: 'true'
+  DEPLOY_ENV: ${{ inputs.environment }}
+
+jobs:
+  deploy:
+    name: "${{ inputs.mode }} ${{ inputs.environment }}"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.15.4'   # matches the local CLI; state written by a newer
+                                        # Terraform cannot be read back by an older one
+          terraform_wrapper: false
+
+      # Lambda layers are built here rather than by Terraform's local-exec,
+      # which only fires when deploy_env == "local" and is Windows-only.
+      - name: Build Lambda layers
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-compile --no-binary :all: \
+            -r lambdas/lambda_authorizer/requirements.txt \
+            -t lambdas/layers/auth_reqs/python
+          mkdir -p lambdas/layers/helper/python/helper
+          cp lambdas/helper/helper_functions.py lambdas/layers/helper/python/helper/
+          python -m pip install --no-compile --only-binary=:all: \
+            --implementation cp --platform manylinux2014_x86_64 --python-version 3.12 \
+            -r lambdas/helper/requirements.txt \
+            -t lambdas/layers/helper/python
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::650244845886:role/tc-v2-github-actions-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform init
+        working-directory: terraform
+        run: |
+          terraform init -input=false \
+            -backend-config="key=env/${DEPLOY_ENV}/terraform.tfstate"
+
+      - name: Terraform plan
+        working-directory: terraform
+        run: |
+          terraform plan -input=false \
+            -var-file="${DEPLOY_ENV}.tfvars" \
+            -out=tfplan
+
+      - name: Terraform apply
+        if: inputs.mode == 'apply'
+        working-directory: terraform
+        run: terraform apply -input=false tfplan
+
+      # The React app is built and uploaded after apply, because it needs the
+      # bucket and distribution that apply creates.
+      - name: Deploy React app
+        if: inputs.mode == 'apply'
+        env:
+          OMIT_DEV_ROLE: 'true'   # setup_env.py otherwise expects a local "dev-role" profile
+        run: |
+          BUCKET=$(terraform -chdir=terraform output -raw react_bucket_name)
+          DIST=$(terraform -chdir=terraform output -raw distribution_id)
+          echo "bucket=$BUCKET distribution=$DIST"
+
+          python -m pip install boto3
+          cd swen-project-react-app
+          python setup_env.py --env "$DEPLOY_ENV"
+          npm install
+          npm run build
+          aws s3 sync ./dist "s3://$BUCKET" --delete
+          aws cloudfront create-invalidation --distribution-id "$DIST" --paths '/*'
+
+      - name: Summary
+        if: inputs.mode == 'apply'
+        run: |
+          {
+            echo "### ${DEPLOY_ENV} deployed"
+            echo ""
+            echo "- Site: $(terraform -chdir=terraform output -raw website_url)"
+            echo "- API:  $(terraform -chdir=terraform output -raw api_gateway_url)"
+          } >> "$GITHUB_STEP_SUMMARY"
